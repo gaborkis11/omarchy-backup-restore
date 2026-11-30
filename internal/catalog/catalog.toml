@@ -338,6 +338,7 @@ label = "Hangeszközök állapota (alapértelmezett hangszóró/mikrofon, hanger
 label_en = "Audio device state (default speaker/microphone, volumes)"
 category = "apps"
 paths = ["~/.local/state/wireplumber"]
+hardware = "same-board"
 note = "Más gépen az eszközök neve eltérhet; ott magától újraépül."
 note_en = "Device names may differ on another machine; there it rebuilds itself."
 

@@ -22,7 +22,7 @@ const (
 )
 
 // Category ids in display order.
-var Categories = []string{"omarchy", "webapps", "packages", "apps", "secrets", "system", "files", "models", "other"}
+var Categories = []string{"omarchy", "webapps", "packages", "apps", "secrets", "system", "hardware", "files", "models", "other"}
 
 // Item is one selectable thing.
 type Item = manifest.Item

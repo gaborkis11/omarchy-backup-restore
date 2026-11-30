@@ -54,7 +54,8 @@ var junk = []string{
 
 // omarchySeedKeys decides which seed groups are shown under "Omarchy".
 var omarchySeedKeys = map[string]string{
-	".config/hypr":                          "Hyprland (ablakkezelő, gyorsbillentyűk, monitor, szélre húzás)",
+	".config/hypr":                          "Hyprland (ablakkezelő, gyorsbillentyűk, szélre húzás)",
+	".config/hypr/monitors.lua":             "Monitorok elrendezése (Hyprland monitors.lua)",
 	".config/omarchy":                       "Omarchy (bar, dock, hookok, alapértelmezések, saját háttérképek)",
 	".config/autostart":                     "Automatikusan induló programok",
 	".config/uwsm":                          "Munkamenet-környezet (uwsm)",
@@ -122,6 +123,7 @@ func (s *Scanner) Scan(ctx context.Context) (*Inventory, error) {
 	s.scanFiles()
 	s.scanOther()
 	s.inv.Migrations = listNames(filepath.Join(e.Home, ".local/state/omarchy/migrations"))
+	s.machineSpecific()
 	s.compare()
 	s.markPending()
 	return s.inv, nil
@@ -140,6 +142,26 @@ func (s *Scanner) largeItem() int64 {
 // markPending lists the items the user should decide about at backup time:
 // data with no downloadable source that is new (never decided before, no
 // always/never mark) and either unknown app data or a large personal folder.
+// hardwareSeeds are seed groups tied to this machine, with their tag.
+var hardwareSeeds = map[string]string{
+	".config/hypr/monitors.lua": "monitors",
+	".config/wireplumber":       "same-board",
+}
+
+// machineSpecific moves everything tied to this machine's hardware into the
+// "hardware" category (GPU packages, NVIDIA /etc files, monitor layout, audio
+// devices), so a restore on another machine shows them together.
+func (s *Scanner) machineSpecific() {
+	for _, it := range s.inv.Items {
+		if tag, ok := hardwareSeeds[strings.TrimPrefix(it.ID, "seed:")]; ok && it.Kind == KindSeed {
+			it.Hardware = tag
+		}
+		if it.Hardware != "" && !strings.HasPrefix(it.Hardware, "bt:") {
+			it.Category = "hardware"
+		}
+	}
+}
+
 func (s *Scanner) markPending() {
 	s.inv.LargeItem = s.largeItem()
 	known := map[string]bool{}
@@ -546,6 +568,9 @@ func unquote(s string) string {
 // ───────────────────────── seeds (Omarchy config files) ─────────────────────────
 
 func seedKey(rel string) string {
+	if _, ok := hardwareSeeds[rel]; ok {
+		return rel // its own item (e.g. the monitor layout)
+	}
 	parts := strings.Split(rel, "/")
 	switch {
 	case len(parts) == 1:
@@ -726,6 +751,8 @@ func hwName(t string) string {
 		return i18n.T("Intel processzoros")
 	case "same-board":
 		return i18n.T("ugyanazon a")
+	case "monitors":
+		return i18n.T("ugyanezekkel a monitorokkal rendelkező")
 	}
 	if strings.HasPrefix(t, "bt:") {
 		return i18n.T("ugyanazzal a Bluetooth-adapterrel rendelkező")

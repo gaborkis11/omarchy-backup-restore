@@ -42,6 +42,8 @@ func CategoryTitle(c string) string {
 		return i18n.T("Kulcsok és belépések")
 	case "system":
 		return i18n.T("Rendszer")
+	case "hardware":
+		return i18n.T("Gépfüggő (monitorok, videokártya, hang)")
 	case "files":
 		return i18n.T("Személyes fájlok")
 	case "models":
@@ -67,10 +69,12 @@ func CategoryHint(c string) string {
 		return i18n.T("Jelszavak, tokenek, kulcsok – a mentés titkosított.")
 	case "system":
 		return i18n.T("Szolgáltatások, csoportok, billentyűzet, wifi, Bluetooth. Egy része rendszergazdai jogot kér.")
+	case "hardware":
+		return i18n.T("Ehhez a géphez kötött beállítások és programok. Másik gépen alapból nincs kiválasztva (a videokártyás csomagok csak egyező hardverre kerülnek).")
 	case "files":
-		return i18n.T("A home mappa nem rejtett mappái.")
+		return i18n.T("A home mappa nem rejtett mappái. Az 1 GB feletti mappák alapból kimaradnak; mentéskor rákérdezünk.")
 	case "models":
-		return i18n.T("Nagy, újra letölthető modellek – alapból nem mentjük.")
+		return i18n.T("Újra letölthető modellek: alapból csak a nevüket mentjük, a fájlokat nem.")
 	case "other":
 		return i18n.T("Amit a program nem ismer. Kicsik alapból mentve; jelöld meg: m = mindig, s = soha, c = gyorsítótár.")
 	}

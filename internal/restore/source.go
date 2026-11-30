@@ -103,9 +103,15 @@ func Candidates(ctx context.Context, env *sys.Env, src *Source) []*Candidate {
 			continue // not in the backup
 		}
 		c := &Candidate{Item: it, Available: true}
+		softOff := false
 		if it.Hardware != "" && !hw.Satisfies(it.Hardware, m.Source.Hardware) {
-			c.Available = false
-			c.Reason = fmt.Sprintf(i18n.T("Más hardver: csak %s gépen állítható vissza."), inventory.HardwareName(it.Hardware))
+			if sys.SoftHardware(it.Hardware) {
+				softOff = true
+				c.Reason = fmt.Sprintf(i18n.T("Másik gépre vagy más monitorokra készült (%s gépre): alapból nincs kiválasztva."), inventory.HardwareName(it.Hardware))
+			} else {
+				c.Available = false
+				c.Reason = fmt.Sprintf(i18n.T("Más hardver: csak %s gépen állítható vissza."), inventory.HardwareName(it.Hardware))
+			}
 		}
 		switch {
 		case it.Kind == inventory.KindPackage:
@@ -120,8 +126,10 @@ func Candidates(ctx context.Context, env *sys.Env, src *Source) []*Candidate {
 			c.Reason = i18n.T("A mentés nem tartalmazza (mentéskor nem volt rendszergazdai jog).")
 		}
 		// default selection on restore
-		c.Selected = c.Available
-		if strings.HasPrefix(it.ID, "etc:") || it.ID == "sys:hostname" {
+		c.Selected = c.Available && !softOff
+		// changed /etc files: on the same machine they come back by default,
+		// on another one the user decides
+		if strings.HasPrefix(it.ID, "etc:") && !hw.Satisfies("same-board", m.Source.Hardware) || it.ID == "sys:hostname" {
 			c.Selected = false
 		}
 		if c.Installed {

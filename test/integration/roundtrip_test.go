@@ -140,7 +140,7 @@ func (f *fx) setup() (homeA, homeB string) {
 	homeA = f.p("home/olduser")
 	w := func(rel, c string) { write(t, filepath.Join(homeA, rel), c) }
 	w(".config/hypr/hyprland.lua", "require(\"default\")\nrequire(\"hypr.monitors\")\nrequire(\"hypr.snap\")\n")
-	w(".config/hypr/monitors.lua", "-- monitors\n")
+	w(".config/hypr/monitors.lua", "-- monitors\nhl.monitor({ output = \"DP-1\" })\n")
 	w(".config/hypr/snap.lua", "-- snap zones\n")
 	w(".config/omarchy/shell.json", "{\"version\":1,\"bar\":{\"glassy\":true}}\n")
 	w(".bashrc", "source omarchy\nexport FOO=1\n")
@@ -241,8 +241,11 @@ func TestRoundTrip(t *testing.T) {
 	mustItem("replay:dconf")
 	mustItem("pkg:zed")
 	nv := mustItem("pkg:nvidia-container-toolkit")
-	if nv.Hardware != "nvidia" {
-		t.Errorf("nvidia csomag hardvercímke: %q", nv.Hardware)
+	if nv.Hardware != "nvidia" || nv.Category != "hardware" {
+		t.Errorf("nvidia csomag: címke %q, kategória %q", nv.Hardware, nv.Category)
+	}
+	if mon := mustItem("seed:.config/hypr/monitors.lua"); mon.Category != "hardware" || mon.Hardware != "monitors" {
+		t.Errorf("monitors.lua: %+v", mon)
 	}
 	mustItem("files:Documents")
 	mustItem("other:.config/unknownapp")
@@ -400,6 +403,9 @@ func TestRoundTrip(t *testing.T) {
 		t.Errorf("útvonal-javítás: %q", got)
 	}
 
+	if !strings.Contains(read(t, filepath.Join(homeB, ".config/hypr/monitors.lua")), "DP-1") {
+		t.Error("a monitorelrendezés (ugyanaz a gép) nem állt vissza")
+	}
 	// own unit files are back, obr's own timer is not
 	if !strings.Contains(read(t, filepath.Join(homeB, ".config/systemd/user/my-host.service")), "my-host") ||
 		!exists(filepath.Join(homeB, ".config/systemd/user/app-demo.service.d/restart.conf")) {
