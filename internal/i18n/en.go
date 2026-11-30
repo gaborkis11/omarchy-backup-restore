@@ -794,4 +794,11 @@ var en = map[string]string{
 	"A leltár ellenőrzése: letölthető-e még minden…":                                                                                                  "Checking the inventory: can everything still be downloaded…",
 	"ne ellenőrizze, hogy a csak névvel mentett tételek letölthetők-e":                                                                                "do not check that items saved by name can still be downloaded",
 	"Mentéskor %s, most %s települ.":                                                                                                                  "At backup time %s, now %s is installed.",
+	"Az utolsó mentés nem sikerült (%s): %s":                                                                                                          "The last backup failed (%s): %s",
+	"%d napja nem volt sikeres mentés (utolsó: %s).":                                                                                                  "No successful backup for %d days (last: %s).",
+	"értesítés, ha az utolsó mentés hibás vagy régi":                                                                                                  "notify when the last backup failed or is old",
+	"célhely neve (alap: az ütemezetté, vagy bármelyik)":                                                                                              "destination name (default: the scheduled one, or any)",
+	"Omarchy mentés: figyelem":                                                                                                                        "Omarchy backup: attention",
+	"Utolsó sikeres mentés: %s (%s).\n":                                                                                                               "Last successful backup: %s (%s).\n",
+	"Erről a gépről még nem készült mentés.":                                                                                                          "No backup has been made from this machine yet.",
 }

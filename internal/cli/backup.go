@@ -114,11 +114,13 @@ func cmdBackup(ctx context.Context, args []string) error {
 		fmt.Fprintln(os.Stderr)
 	}
 	if err != nil {
+		backup.SaveError(app.Env, dest.Name, err)
 		if d.unattended {
 			notify(i18n.T("Omarchy mentés: HIBA"), err.Error())
 		}
 		return err
 	}
+	backup.ClearError(app.Env, dest.Name)
 	msg := fmt.Sprintf(i18n.T("Mentés kész (%s): %s feldolgozva, %s új adat, %d új / %d módosult fájl, %s."),
 		dest.Name, inventory.HumanSize(res.Manifest.Stats.BytesProcessed), inventory.HumanSize(res.Manifest.Stats.BytesAdded),
 		res.Manifest.Stats.FilesNew, res.Manifest.Stats.FilesChanged, time.Since(start).Round(time.Second))
@@ -353,4 +355,35 @@ func pendingText(inv *inventory.Inventory) string {
 		return ""
 	}
 	return fmt.Sprintf(i18n.T("Döntésre vár, most kimarad: %s. Döntsd el a felületen: obr → Mentés."), strings.Join(names, ", "))
+}
+
+// cmdStatus reports how fresh the backups are; with --notify it sends a
+// desktop notification when the last backup failed or is too old (for the
+// daily watchdog timer).
+func cmdStatus(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("status", flag.ContinueOnError)
+	doNotify := fs.Bool("notify", false, i18n.T("értesítés, ha az utolsó mentés hibás vagy régi"))
+	dest := fs.String("dest", "", i18n.T("célhely neve (alap: az ütemezetté, vagy bármelyik)"))
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	app, err := newApp("", false)
+	if err != nil {
+		return err
+	}
+	defer app.Close()
+	name := *dest
+	if name == "" {
+		name = app.Config.Schedule.Destination
+	}
+	st := backup.GetStatus(app.Env, name, app.Config.RemindAfterDays, time.Now())
+	if p := st.Problem(); p != "" {
+		fmt.Println(p)
+		if *doNotify {
+			notify(i18n.T("Omarchy mentés: figyelem"), p)
+		}
+		return nil
+	}
+	fmt.Printf(i18n.T("Utolsó sikeres mentés: %s (%s).\n"), st.Last.Created.Format("2006-01-02 15:04"), st.Last.Source.Host)
+	return nil
 }

@@ -114,6 +114,7 @@ func completeDestination(ctx context.Context, app *App, d *config.Destination) e
 
 const unitService = `[Unit]
 Description=Omarchy Backup & Restore – scheduled backup (%s)
+Wants=network-online.target
 After=network-online.target
 
 [Service]
@@ -130,6 +131,27 @@ Description=Omarchy Backup & Restore – scheduled backup timer
 OnCalendar=%s
 Persistent=true
 RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
+`
+
+// The watchdog warns once a day when the last backup failed or is too old.
+const unitWatchService = `[Unit]
+Description=Omarchy Backup & Restore – backup reminder
+
+[Service]
+Type=oneshot
+ExecStart=%s status --notify
+`
+
+const unitWatchTimer = `[Unit]
+Description=Omarchy Backup & Restore – daily backup reminder
+
+[Timer]
+OnCalendar=*-*-* 12:00:00
+OnStartupSec=15min
+Persistent=true
 
 [Install]
 WantedBy=timers.target
@@ -200,9 +222,10 @@ func cmdSchedule(ctx context.Context, args []string) error {
 		}
 		return EnableSchedule(ctx, app, dest.Name, *when, unitDir)
 	case "disable":
-		_, _ = app.Env.Run(ctx, "systemctl", "--user", "disable", "--now", "obr-backup.timer")
-		_ = os.Remove(filepath.Join(unitDir, "obr-backup.timer"))
-		_ = os.Remove(filepath.Join(unitDir, "obr-backup.service"))
+		_, _ = app.Env.Run(ctx, "systemctl", "--user", "disable", "--now", "obr-backup.timer", "obr-watch.timer")
+		for _, u := range []string{"obr-backup.timer", "obr-backup.service", "obr-watch.timer", "obr-watch.service"} {
+			_ = os.Remove(filepath.Join(unitDir, u))
+		}
 		_, _ = app.Env.Run(ctx, "systemctl", "--user", "daemon-reload")
 		if app.Config.Schedule.Destination != "" && confirm(i18n.T("Töröljük a tárolt jelszavakat is?"), true) {
 			config.DeleteSecret(app.Env.ConfigDir, "repo", app.Config.Schedule.Destination)
@@ -242,10 +265,16 @@ func EnableSchedule(ctx context.Context, app *App, dest, when, unitDir string) e
 	if err := os.WriteFile(filepath.Join(unitDir, "obr-backup.timer"), []byte(fmt.Sprintf(unitTimer, cal)), 0o644); err != nil {
 		return err
 	}
+	if err := os.WriteFile(filepath.Join(unitDir, "obr-watch.service"), []byte(fmt.Sprintf(unitWatchService, bin)), 0o644); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(unitDir, "obr-watch.timer"), []byte(unitWatchTimer), 0o644); err != nil {
+		return err
+	}
 	if _, err := app.Env.Run(ctx, "systemctl", "--user", "daemon-reload"); err != nil {
 		return err
 	}
-	if _, err := app.Env.Run(ctx, "systemctl", "--user", "enable", "--now", "obr-backup.timer"); err != nil {
+	if _, err := app.Env.Run(ctx, "systemctl", "--user", "enable", "--now", "obr-backup.timer", "obr-watch.timer"); err != nil {
 		return err
 	}
 	app.Config.Schedule = config.Schedule{Enabled: true, Destination: dest, OnCalendar: cal}

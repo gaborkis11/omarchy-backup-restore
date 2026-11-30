@@ -116,6 +116,9 @@ type Config struct {
 	// LargeItemGB: personal folders at least this big start unselected and
 	// are asked about at backup time (0 = 1 GB).
 	LargeItemGB float64 `toml:"large_item_gb,omitempty"`
+	// RemindAfterDays: `obr status --notify` and the menu warn after this many
+	// days without a successful backup (0 = 3).
+	RemindAfterDays int `toml:"remind_after_days,omitempty"`
 
 	path string
 }

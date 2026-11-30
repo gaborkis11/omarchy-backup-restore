@@ -105,6 +105,8 @@ func Main(args []string) error {
 		return cmdDest(ctx, args[1:])
 	case "schedule":
 		return cmdSchedule(ctx, args[1:])
+	case "status":
+		return cmdStatus(ctx, args[1:])
 	case "undo":
 		return cmdUndo(ctx, args[1:])
 	case "kit":

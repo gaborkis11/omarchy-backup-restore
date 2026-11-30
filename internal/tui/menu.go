@@ -76,11 +76,14 @@ func (s *menuScreen) View(a *App, w, h int) string {
 		b.WriteString(th.accentS.Render(l) + "\n")
 	}
 	b.WriteString("\n")
-	if m := backup.LoadLast(a.d.Env, ""); m != nil {
-		ago := time.Since(m.Created)
-		b.WriteString(th.mutedS.Render(fmt.Sprintf(i18n.T("   Utolsó mentés: %s (%s)"), m.Created.Format("2006-01-02 15:04"), humanAgo(ago))) + "\n\n")
-	} else {
+	st := backup.GetStatus(a.d.Env, "", a.d.Config.RemindAfterDays, time.Now())
+	switch {
+	case st.Last != nil && st.Problem() == "":
+		b.WriteString(th.mutedS.Render(fmt.Sprintf(i18n.T("   Utolsó mentés: %s (%s)"), st.Last.Created.Format("2006-01-02 15:04"), humanAgo(st.Age))) + "\n\n")
+	case st.Last == nil && !st.Failed:
 		b.WriteString(th.mutedS.Render(i18n.T("   Erről a gépről még nem készült mentés.")) + "\n\n")
+	default:
+		b.WriteString(th.warnS.Render("   ! "+st.Problem()) + "\n\n")
 	}
 	b.WriteString(s.list.view(a, w))
 	return b.String()

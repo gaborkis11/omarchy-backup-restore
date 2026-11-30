@@ -424,8 +424,10 @@ func (s *backupRun) Update(a *App, msg tea.Msg) tea.Cmd {
 		a.busy = false
 		s.finished = true
 		if m.err != nil {
+			backup.SaveError(a.d.Env, s.d.Name, m.err)
 			return replace(errorScreen(a, i18n.T("A mentés nem sikerült"), m.err, i18n.T("Napló: ")+a.d.LogPath))
 		}
+		backup.ClearError(a.d.Env, s.d.Name)
 		return replace(newBackupSummary(s.d, m.res, s.loc))
 	case spinner.TickMsg:
 		var cmd tea.Cmd

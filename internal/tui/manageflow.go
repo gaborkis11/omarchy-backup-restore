@@ -32,7 +32,7 @@ func (s *scheduleScreen) Init(a *App) tea.Cmd {
 				return push(newMessage(i18n.T("Elindítva"), []string{a.th.text.Render(i18n.T("  A mentés a háttérben fut; a végén értesítést kapsz."))}))
 			}},
 			option{label: i18n.T("Kikapcsolás"), desc: i18n.T("Leállítja az időzítőt és törli a tárolt jelszavakat."), run: func() tea.Cmd {
-				_ = exec.Command("systemctl", "--user", "disable", "--now", "obr-backup.timer").Run()
+				_ = exec.Command("systemctl", "--user", "disable", "--now", "obr-backup.timer", "obr-watch.timer").Run()
 				config.DeleteSecret(a.d.Env.ConfigDir, "repo", sc.Destination)
 				config.DeleteSecret(a.d.Env.ConfigDir, "nas", sc.Destination)
 				a.d.Config.Schedule = config.Schedule{}
