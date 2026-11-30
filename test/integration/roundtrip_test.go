@@ -745,3 +745,47 @@ func TestReleaseBinaries(t *testing.T) {
 		t.Error("a letöltött program nem futtatható")
 	}
 }
+
+func TestChangePassword(t *testing.T) {
+	f := newFx(t)
+	homeA, _ := f.setup()
+	ctx := context.Background()
+	env := f.env(homeA)
+	loc := f.location(env)
+	if err := loc.Repo.Init(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := loc.Repo.KeyAdd(ctx, f.p("run"), "recovery key 12345"); err != nil {
+		t.Fatal(err)
+	}
+	if err := loc.Repo.ChangePassword(ctx, "brand new secret"); err != nil {
+		t.Fatalf("jelszócsere: %v", err)
+	}
+	// the same Repo keeps working with the new password
+	if _, err := loc.Repo.Snapshots(ctx); err != nil {
+		t.Fatalf("a csere után nem nyílik: %v", err)
+	}
+	open := func(pw string) error {
+		l, err := engine.Resolve(ctx, env.Runner, config.Destination{Name: "test", Type: config.Local, Path: f.p("drive")},
+			engine.Credentials{RepoPassword: pw}, f.restic, "")
+		if err != nil {
+			return err
+		}
+		_, err = l.Repo.Snapshots(ctx)
+		return err
+	}
+	if err := open("brand new secret"); err != nil {
+		t.Errorf("az új jelszóval nem nyílik: %v", err)
+	}
+	if err := open("correct horse battery"); err != engine.ErrBadPass {
+		t.Errorf("a régi jelszónak már nem szabad működnie: %v", err)
+	}
+	if err := open("recovery key 12345"); err != nil {
+		t.Errorf("a helyreállító kulcsnak működnie kell: %v", err)
+	}
+	for _, c := range f.fake.Calls {
+		if strings.Contains(strings.Join(c.Args, " "), "brand new secret") {
+			t.Error("a jelszó nem kerülhet a parancssorba")
+		}
+	}
+}

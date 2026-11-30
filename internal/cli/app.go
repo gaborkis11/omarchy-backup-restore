@@ -107,6 +107,8 @@ func Main(args []string) error {
 		return cmdSchedule(ctx, args[1:])
 	case "status":
 		return cmdStatus(ctx, args[1:])
+	case "passwd", "password":
+		return cmdPasswd(ctx, args[1:])
 	case "undo":
 		return cmdUndo(ctx, args[1:])
 	case "kit":

@@ -395,3 +395,41 @@ func runTUI(ctx context.Context, mode string) error {
 		},
 	})
 }
+
+// cmdPasswd changes the backup password in place (the recovery key keeps working).
+func cmdPasswd(ctx context.Context, args []string) error {
+	fs := flag.NewFlagSet("passwd", flag.ContinueOnError)
+	var d destFlags
+	d.register(fs)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	app, err := newApp("", false)
+	if err != nil {
+		return err
+	}
+	defer app.Close()
+	fmt.Fprintln(os.Stderr, i18n.T("Először a mostani jelszó (vagy a helyreállító kulcs) kell."))
+	loc, err := app.open(ctx, &d, false)
+	if err != nil {
+		return err
+	}
+	if _, err := loc.Repo.Snapshots(ctx); err != nil {
+		return err
+	}
+	pw, err := askPassword(i18n.T("Új jelszó: "), true)
+	if err != nil {
+		return err
+	}
+	if err := loc.Repo.ChangePassword(ctx, pw); err != nil {
+		return err
+	}
+	fmt.Println(i18n.T("A jelszó megváltozott. A mentések megmaradtak, ezentúl az új jelszóval nyílnak; a helyreállító kulcs is működik."))
+	if _, ok := config.ReadSecret(app.Env.ConfigDir, "repo", loc.Dest.Name); ok {
+		if err := config.WriteSecret(app.Env.ConfigDir, "repo", loc.Dest.Name, pw); err != nil {
+			return err
+		}
+		fmt.Println(i18n.T("Az ütemezett mentés tárolt jelszavát is frissítettük."))
+	}
+	return nil
+}

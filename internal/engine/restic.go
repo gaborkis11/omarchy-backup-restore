@@ -494,6 +494,34 @@ func (r *Repo) Unlock(ctx context.Context) error {
 	return mapErr(err)
 }
 
+// ChangePassword replaces the password of the key in use (restic key passwd).
+// Other keys, such as the recovery key, keep working. The new password goes
+// to restic on stdin, never on the command line; afterwards this Repo uses it.
+func (r *Repo) ChangePassword(ctx context.Context, newPassword string) error {
+	if strings.ContainsAny(newPassword, "\r\n") {
+		return ErrBadNewPassword
+	}
+	// a stale lock (e.g. from an interrupted run) is removed and the change retried
+	err := r.retryStale(ctx, func() error {
+		c := r.cmd("key", "passwd")
+		c.Stdin = strings.NewReader(newPassword + "\n")
+		_, err := r.Runner.Run(ctx, c)
+		return mapErr(err)
+	})
+	if err != nil {
+		return err
+	}
+	for i, e := range r.Env {
+		if strings.HasPrefix(e, "RESTIC_PASSWORD=") {
+			r.Env[i] = "RESTIC_PASSWORD=" + newPassword
+		}
+	}
+	return nil
+}
+
+// ErrBadNewPassword: a password cannot contain line breaks.
+var ErrBadNewPassword = i18n.Err("a jelszó nem tartalmazhat sortörést")
+
 // KeyAdd adds a second password (recovery key).
 func (r *Repo) KeyAdd(ctx context.Context, tmpDir, newPassword string) error {
 	f, err := os.CreateTemp(tmpDir, "obr-key-")

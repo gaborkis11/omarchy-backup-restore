@@ -101,6 +101,7 @@ Menü → **Mentések kezelése** → célhely → jelszó. A listában:
 | `u` | A visszaállító készlet (`kit/`) frissítése |
 | `t` | Régi mentések törlése a megőrzési szabály szerint (Beállítások) |
 | `x` | Egy mentés törlése |
+| `p` | **Jelszócsere:** a mentés ugyanott marad, a meglévő mentések is megmaradnak, csak ezentúl az új jelszóval nyílnak. A helyreállító kulcs tovább működik, és ha be van kapcsolva az ütemezett mentés, a tárolt jelszavát is frissíti. Parancssorból: `obr passwd --dest <célhely>`. |
 
 ## Beállítások
 

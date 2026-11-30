@@ -67,7 +67,7 @@ func (s *backupList) Help() string {
 	if s.forRestore {
 		return i18n.T("↑/↓  •  Enter ezt állítom vissza  •  Esc vissza")
 	}
-	return i18n.T("↑/↓  •  Enter visszaállítás  •  c ellenőrzés  •  C teljes ellenőrzés  •  u kit frissítése  •  t régi törlése  •  x törlés  •  Esc")
+	return i18n.T("Enter visszaállítás  •  p jelszócsere  •  c/C ellenőrzés  •  u kit  •  t régiek törlése  •  x törlés  •  Esc")
 }
 
 func (s *backupList) Init(a *App) tea.Cmd {
@@ -153,6 +153,11 @@ func (s *backupList) Update(a *App, msg tea.Msg) tea.Cmd {
 				err := loc.Repo.Check(a.ctx, subset)
 				return actionDone{msg: i18n.T("A mentés ép, nincs hiba."), err: err}
 			}
+		case "p":
+			if s.forRestore {
+				return nil
+			}
+			return push(newChangePassword(s.loc))
 		case "u":
 			if s.forRestore {
 				return nil
@@ -777,4 +782,94 @@ func newRestoreSummary(a *App, rep *restore.Report, err error) *messageScreen {
 			}}}, opts...)
 	}
 	return &messageScreen{title: i18n.T("Visszaállítás kész"), body: body, list: optionList{opts: opts}}
+}
+
+// ───────────────────────── change password ─────────────────────────
+
+// changePassword sets a new password for the backup in place: same folder,
+// same backups, only the password changes (the recovery key keeps working).
+type changePassword struct {
+	loc  *engine.Location
+	f    form
+	busy bool
+}
+
+type pwChanged struct {
+	err          error
+	secretUpdate bool
+}
+
+func newChangePassword(loc *engine.Location) *changePassword { return &changePassword{loc: loc} }
+
+func (s *changePassword) Title() string { return i18n.T("Jelszócsere – ") + s.loc.Dest.Name }
+func (s *changePassword) Help() string {
+	return i18n.T("Tab mezőváltás  •  Enter az utolsón: csere  •  Esc vissza")
+}
+
+func (s *changePassword) Init(a *App) tea.Cmd {
+	s.f = form{fields: []*field{
+		newField("new", i18n.T("Új jelszó"), "", i18n.T("Legalább 8 karakter. A mentések megmaradnak, csak ezentúl ezzel nyílnak; a helyreállító kulcs is működik tovább."), fPassword),
+		newField("again", i18n.T("Új jelszó még egyszer"), "", "", fPassword),
+	}}
+	return s.f.focus()
+}
+
+func (s *changePassword) Update(a *App, msg tea.Msg) tea.Cmd {
+	if m, ok := msg.(pwChanged); ok {
+		s.busy = false
+		if m.err != nil {
+			s.f.err = errText(m.err)
+			return nil
+		}
+		body := []string{
+			a.th.text.Render(i18n.T("  A mentés ezentúl az új jelszóval nyílik (a régi már nem működik).")),
+			a.th.mutedS.Render(i18n.T("  A helyreállító kulcs továbbra is működik.")),
+		}
+		if m.secretUpdate {
+			body = append(body, a.th.mutedS.Render(i18n.T("  Az ütemezett mentés tárolt jelszavát is frissítettük.")))
+		}
+		return replace(newMessage(i18n.T("Jelszó megváltoztatva"), body))
+	}
+	if s.busy {
+		return nil
+	}
+	if k, ok := msg.(tea.KeyPressMsg); ok && k.String() == "esc" {
+		return pop()
+	}
+	cmd, submit := s.f.update(msg)
+	if !submit {
+		return cmd
+	}
+	pw := s.f.value("new")
+	switch {
+	case len([]rune(pw)) < 8:
+		s.f.err = i18n.T("Legalább 8 karakter legyen.")
+		return nil
+	case pw != s.f.value("again"):
+		s.f.err = i18n.T("A két jelszó nem egyezik, próbáld újra.")
+		return nil
+	}
+	s.busy, s.f.err = true, ""
+	loc, dir := s.loc, a.d.Env.ConfigDir
+	return func() tea.Msg {
+		if err := loc.Repo.ChangePassword(a.ctx, pw); err != nil {
+			return pwChanged{err: err}
+		}
+		updated := false
+		if _, ok := config.ReadSecret(dir, "repo", loc.Dest.Name); ok {
+			if err := config.WriteSecret(dir, "repo", loc.Dest.Name, pw); err != nil {
+				return pwChanged{err: err}
+			}
+			updated = true
+		}
+		return pwChanged{secretUpdate: updated}
+	}
+}
+
+func (s *changePassword) View(a *App, w, h int) string {
+	v := "\n" + s.f.view(a, w)
+	if s.busy {
+		v += "\n  " + a.th.accentS.Render(i18n.T("Jelszó cseréje…"))
+	}
+	return v
 }

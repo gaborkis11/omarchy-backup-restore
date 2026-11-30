@@ -288,6 +288,7 @@ The backup runs in the background and you get a notification at the end. Missed 
 | `d` | Toggle the details panel |
 | `m` / `s` / `c` | Mark a folder *always* / *never* / *cache* (backup) |
 | `v` | Newest or backed-up version of a git project or release (restore) |
+| `p` | Change the backup password, in **Manage backups** (the backups stay; the recovery key keeps working) |
 | `Tab` | Next field |
 | `Esc` | Back |
 | `Ctrl+C` | Quit |
@@ -307,6 +308,7 @@ obr restore --source /run/media/$USER/BACKUP [--select defaults|all|ids] [--vers
 obr prune --dest BACKUP [--keep-last 3]
 obr schedule enable --dest BACKUP --when daily
 obr status [--notify]                      # when the last successful backup ran
+obr passwd --dest BACKUP                   # change the backup password (backups stay)
 obr undo
 obr tui backup | obr tui restore           # open the app directly in backup / restore
 ```
@@ -339,7 +341,7 @@ keep_last = 3                # default when nothing is set; keep_all = true keep
 
 | Problem | Fix |
 |---|---|
-| "Wrong password" | Try the recovery key. |
+| "Wrong password" | Try the recovery key. To set a new password: **Manage backups** → destination → `p`. |
 | "The drive is not connected" | Plug in the drive, wait a few seconds, try again. |
 | "The NAS refused the login" | Wrong DSM user or password, or no access to the shared folder. |
 | "The NAS is not reachable" | Is the NAS on? Is SFTP enabled in DSM? |

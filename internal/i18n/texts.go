@@ -23,6 +23,7 @@ Használat:
   obr dest list|add|remove célhelyek kezelése
   obr schedule enable|disable|status   ütemezett mentés
   obr status [--notify]    mikor volt az utolsó sikeres mentés (figyelmeztet, ha régi vagy hibás)
+  obr passwd --dest NAME   a mentés jelszavának cseréje (a mentések maradnak)
   obr undo [mappa]         egy visszaállítás visszavonása (a felülírt fájlok vissza)
   obr kit --dest NÉV       a visszaállító készlet (kit) frissítése a célhelyen
   obr install              obr telepítése a ~/.local/bin alá + indító az alkalmazásmenübe
@@ -51,6 +52,7 @@ Usage:
   obr dest list|add|remove manage destinations
   obr schedule enable|disable|status   scheduled backups
   obr status [--notify]    when the last successful backup ran (warns when it is old or failed)
+  obr passwd --dest NAME   change the backup password (the backups stay)
   obr undo [folder]        undo a restore (puts overwritten files back)
   obr kit --dest NAME      refresh the restore kit on a destination
   obr install              install obr into ~/.local/bin + app launchers and dock icon

@@ -291,6 +291,7 @@ A `restore_notes` sorai minden mentéssel együtt utaznak, és a visszaállítá
 | `d` | Részletek panel ki / be |
 | `m` / `s` / `c` | Mappa megjelölése: mindig / soha / gyorsítótár (mentéskor) |
 | `v` | Legújabb vagy mentéskori verzió (git-projekt, GitHub-kiadás; visszaállításkor) |
+| `p` | A mentés jelszavának cseréje a **Mentések kezelése** listában (a mentések maradnak, a helyreállító kulcs is működik) |
 | `Tab` | Következő mező (űrlapokon) |
 | `Esc` | Vissza |
 | `Ctrl + C` | Kilépés |
@@ -303,7 +304,7 @@ Terminálból is indítható: `obr` (főmenü), `obr tui backup` (egyből menté
 
 | Probléma | Megoldás |
 |---|---|
-| „Hibás jelszó” | Próbáld a helyreállító kulccsal. |
+| „Hibás jelszó” | Próbáld a helyreállító kulccsal. Új jelszót a **Mentések kezelése** → célhely → `p` gombbal adhatsz meg. |
 | „A meghajtó nincs csatlakoztatva” | Dugd be a lemezt, várj pár másodpercet, és próbáld újra. |
 | „A NAS nem engedett be” | Hibás a DSM-felhasználónév vagy -jelszó, vagy nincs jogod a megosztott mappához. |
 | „A NAS nem érhető el” | Be van kapcsolva a NAS? Engedélyezted az SFTP-t a DSM-ben? |
