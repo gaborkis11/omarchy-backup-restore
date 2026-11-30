@@ -175,6 +175,7 @@ func (f *fx) setup() (homeA, homeB string) {
 	write(t, f.p("etc/sddm.conf.d/50-autologin.conf"), "[Autologin]\nUser=olduser\n")
 	f.fake.On("crontab -l", "# nightly\n0 3 * * * "+homeA+"/bin/job.sh\n", nil)
 	f.fake.On("docker ps", "demo-db\n", nil)
+	f.fake.On("npm ls", `{"dependencies":{"npm":{"version":"11"},"demo-cli":{"version":"1.2.3"}}}`, nil)
 	w(".cache/huggingface/hub/models--demo-org--tiny-model/refs/main", "abc123\n")
 	w(".cache/huggingface/hub/models--demo-org--tiny-model/blobs/x", "weights")
 	w(".cache/huggingface/hub/app_models/m/model.bin", "weights")
@@ -258,6 +259,7 @@ func TestRoundTrip(t *testing.T) {
 		t.Errorf("felhasználói szolgáltatások: %s", uu.Label)
 	}
 	mustItem("sys:linger")
+	mustItem("tools:npm")
 	if hf := mustItem("models:huggingface"); !strings.Contains(hf.Label, "demo-org/tiny-model") || !strings.Contains(hf.Detail, "app_models") {
 		t.Errorf("HF tétel: %s / %s", hf.Label, hf.Detail)
 	}
@@ -362,8 +364,9 @@ func TestRoundTrip(t *testing.T) {
 	if needs := strings.Join(restore.RootNeeds(src, sel), ","); !strings.Contains(needs, "ufw") {
 		t.Errorf("sudo-igények: %s", needs)
 	}
-	// the new machine has no crontab yet
+	// the new machine has no crontab and no global npm programs yet
 	f.fake.On("crontab -l", "", &runner.ExitError{Code: 1})
+	f.fake.On("npm ls", `{"dependencies":{"npm":{"version":"11"}}}`, nil)
 	conflicts := 0
 	rep, err := restore.Run(ctx, envB, src, restore.Options{
 		Selected: sel, Snapshot: true, Migrations: []string{"200.sh"},
@@ -473,6 +476,7 @@ func TestRoundTrip(t *testing.T) {
 		"sudo systemctl enable --now cronie.service",
 		"omarchy-migrate",
 		"loginctl enable-linger newuser",
+		"npm install -g demo-cli",
 		"sudo ufw allow in on wg0 proto udp from any to any port 5000 comment demo",
 	} {
 		if !strings.Contains(cmds, want) {

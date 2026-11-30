@@ -44,6 +44,9 @@ type Manifest struct {
 	// Models are downloadable AI models listed by name (re-downloaded on
 	// restore instead of being copied into the backup).
 	Models []Model `json:"models,omitempty"`
+	// ToolPackages come from other package managers (flatpak, npm -g, pipx,
+	// uv tool, cargo install); listed by name, installed again on restore.
+	ToolPackages []sys.ToolPackage `json:"tool_packages,omitempty"`
 
 	// Notes are the user's own restore reminders (config: restore_notes),
 	// shown in the manual checklist at the end of a restore.

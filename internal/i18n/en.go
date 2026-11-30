@@ -772,4 +772,10 @@ var en = map[string]string{
 	"Azóta újabb verzió van a távoli tárolóban (mentett: %s, legújabb: %s). Alapból a legújabb kerül fel.":                                            "A newer version is on the remote since the backup (saved: %s, newest: %s). The newest is installed by default.",
 	"v legújabb / mentett verzió  •  ":                                                                                                                "v newest / saved version  •  ",
 	"A mentett verzió kerül fel (%s).":                                                                                                                "The saved version will be installed (%s).",
+	"Csak a nevük kerül a mentésbe; visszaállításkor a(z) %s telepíti őket újra (legfrissebb verzió).":                                                "Only their names go into the backup; on restore %s installs them again (latest version).",
+	"%s nincs telepítve; utána telepítsd újra: %s":                                                                                                    "%s is not installed; afterwards install these again: %s",
+	"Telepítés (%s): %s":                                                                                                                              "Installing (%s): %s",
+	"%s (%s) telepítése nem sikerült: %v":                                                                                                             "Installing %s (%s) failed: %v",
+	"%s: %d program telepítve.":                                                                                                                       "%s: %d programs installed.",
+	"flatpak-alkalmazások (rendszerszintű telepítés)":                                                                                                 "flatpak apps (system-wide install)",
 }

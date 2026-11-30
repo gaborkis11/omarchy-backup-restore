@@ -255,6 +255,8 @@ func RootNeeds(src *Source, selected map[string]bool) []string {
 			add(i18n.T("billentyűzet, időzóna, gépnév"))
 		case it.ID == "sys:network" || it.ID == "sys:bluetooth" || it.ID == "sys:printers" || strings.HasPrefix(it.ID, "etc:"):
 			add(i18n.T("rendszerfájlok (/etc, hálózat, Bluetooth, nyomtatók)"))
+		case it.ID == "tools:flatpak":
+			add(i18n.T("flatpak-alkalmazások (rendszerszintű telepítés)"))
 		case it.ID == "sys:ufw":
 			add(i18n.T("tűzfalszabályok (ufw)"))
 		case it.ID == "sys:linger":

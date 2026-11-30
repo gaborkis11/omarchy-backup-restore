@@ -347,6 +347,7 @@ func (r *runCtx) packages() error {
 	}
 	if len(repo) == 0 && len(aur) == 0 {
 		r.info("%s", i18n.T("Minden kiválasztott program telepítve van."))
+		r.tools()
 		return nil
 	}
 	if len(repo) > 0 {
@@ -372,7 +373,59 @@ func (r *runCtx) packages() error {
 	if ok > 0 {
 		r.info(i18n.T("%d program telepítve."), ok)
 	}
+	r.tools()
 	return nil
+}
+
+// tools installs the programs of other package managers again.
+func (r *runCtx) tools() {
+	for _, m := range sys.ToolManagers {
+		if !r.has("tools:" + m) {
+			continue
+		}
+		var want []sys.ToolPackage
+		for _, p := range r.src.Manifest.ToolPackages {
+			if p.Manager == m {
+				want = append(want, p)
+			}
+		}
+		if len(want) == 0 {
+			continue
+		}
+		bin, _, _ := want[0].InstallArgs()
+		if _, err := r.env.Run(r.ctx, bin, "--version"); err != nil {
+			var names []string
+			for _, p := range want {
+				names = append(names, p.Name)
+			}
+			r.manual(i18n.T("%s nincs telepítve; utána telepítsd újra: %s"), sys.ToolManagerName(m), strings.Join(names, ", "))
+			continue
+		}
+		have := map[string]bool{}
+		for _, p := range sys.ListToolPackages(r.ctx, r.env, m) {
+			have[p.Name] = true
+		}
+		n := 0
+		for _, p := range want {
+			if have[p.Name] {
+				continue
+			}
+			name, args, sudo := p.InstallArgs()
+			run := r.run
+			if sudo {
+				run = r.sudo
+			}
+			r.emit(Event{Status: "info", Message: fmt.Sprintf(i18n.T("Telepítés (%s): %s"), sys.ToolManagerName(m), p.Name)})
+			if _, err := run(name, args...); err != nil {
+				r.warn(i18n.T("%s (%s) telepítése nem sikerült: %v"), p.Name, sys.ToolManagerName(m), err)
+				continue
+			}
+			n++
+		}
+		if n > 0 {
+			r.info(i18n.T("%s: %d program telepítve."), sys.ToolManagerName(m), n)
+		}
+	}
 }
 
 func inBackupPackages(m *manifest.Manifest, name string) bool {

@@ -240,6 +240,11 @@ func Run(ctx context.Context, env *sys.Env, inv *inventory.Inventory, loc *engin
 		}
 	}
 	m.Packages = inv.Packages
+	for _, tp := range inv.Tools {
+		if sel["tools:"+tp.Manager] {
+			m.ToolPackages = append(m.ToolPackages, tp)
+		}
+	}
 	for _, md := range inv.Models {
 		if md.Source != "huggingface" || sel["models:huggingface"] {
 			m.Models = append(m.Models, md)

@@ -104,6 +104,7 @@ func (s *Scanner) Scan(ctx context.Context) (*Inventory, error) {
 		s.warn(i18n.T("csomaglista: %v"), err)
 	}
 	s.scanGit(ctx)
+	s.scanTools(ctx)
 	s.scanSystem(ctx)
 	s.scanFiles()
 	s.scanOther()
@@ -1146,5 +1147,24 @@ func (s *Scanner) listSkipped() {
 			seen[rel] = true
 			s.inv.Skipped = append(s.inv.Skipped, Skipped{Path: rel, Reason: sk.Localized(), Size: Measure(s.Env.Abs(rel), nil).Size})
 		}
+	}
+}
+
+// scanTools lists programs from other package managers by name.
+func (s *Scanner) scanTools(ctx context.Context) {
+	for _, m := range sys.ToolManagers {
+		pkgs := sys.ListToolPackages(ctx, s.Env, m)
+		if len(pkgs) == 0 {
+			continue
+		}
+		var names []string
+		for _, p := range pkgs {
+			names = append(names, p.Name)
+		}
+		s.inv.Tools = append(s.inv.Tools, pkgs...)
+		s.add(&Item{ID: "tools:" + m, Category: "packages", Kind: KindTool,
+			Label:    sys.ToolManagerName(m) + ": " + strings.Join(names, ", "),
+			Detail:   fmt.Sprintf(i18n.T("Csak a nevük kerül a mentésbe; visszaállításkor a(z) %s telepíti őket újra (legfrissebb verzió)."), sys.ToolManagerName(m)),
+			Selected: true})
 	}
 }
