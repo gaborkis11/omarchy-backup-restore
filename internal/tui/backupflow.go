@@ -309,19 +309,7 @@ func (s *backupRun) Init(a *App) tea.Cmd {
 	return tea.Batch(listen(s.ch), s.sp.Tick)
 }
 
-func retention(r config.Retention) []string {
-	var out []string
-	add := func(flag string, n int) {
-		if n > 0 {
-			out = append(out, flag, fmt.Sprint(n))
-		}
-	}
-	add("--keep-last", r.KeepLast)
-	add("--keep-daily", r.KeepDaily)
-	add("--keep-weekly", r.KeepWeekly)
-	add("--keep-monthly", r.KeepMonthly)
-	return out
-}
+func retention(r config.Retention) []string { return r.Flags() }
 
 func (s *backupRun) Update(a *App, msg tea.Msg) tea.Cmd {
 	switch m := msg.(type) {
@@ -398,6 +386,9 @@ func newBackupSummary(d config.Destination, res *backup.Result, loc *engine.Loca
 		fmt.Sprintf(i18n.T("    Hely:          %s"), loc.Base),
 		"",
 		i18n.T("    Friss gépen a visszaállítás: bash ") + loc.Base + "/kit/restore.sh",
+	}
+	if res.Backups > 0 {
+		lines = append(lines, "", "  "+backup.CountText(res))
 	}
 	if len(res.Warnings) > 0 {
 		lines = append(lines, "", fmt.Sprintf(i18n.T("  ! %d figyelmeztetés:"), len(res.Warnings)))

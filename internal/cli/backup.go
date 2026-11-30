@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gaborkis11/omarchy-backup-restore/internal/backup"
+	"github.com/gaborkis11/omarchy-backup-restore/internal/config"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/engine"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/inventory"
 
@@ -116,6 +117,9 @@ func cmdBackup(ctx context.Context, args []string) error {
 	msg := fmt.Sprintf(i18n.T("Mentés kész (%s): %s feldolgozva, %s új adat, %d új / %d módosult fájl, %s."),
 		dest.Name, inventory.HumanSize(res.Manifest.Stats.BytesProcessed), inventory.HumanSize(res.Manifest.Stats.BytesAdded),
 		res.Manifest.Stats.FilesNew, res.Manifest.Stats.FilesChanged, time.Since(start).Round(time.Second))
+	if res.Backups > 0 {
+		msg += " " + backup.CountText(res)
+	}
 	fmt.Println(msg)
 	for _, w := range res.Warnings {
 		fmt.Println("  ! " + w)
@@ -267,11 +271,11 @@ func cmdPrune(ctx context.Context, args []string) error {
 	defer app.Close()
 	pol := app.Config.Retention
 	if *last+*daily+*weekly+*monthly > 0 {
-		pol.KeepLast, pol.KeepDaily, pol.KeepWeekly, pol.KeepMonthly = *last, *daily, *weekly, *monthly
+		pol = config.Retention{KeepLast: *last, KeepDaily: *daily, KeepWeekly: *weekly, KeepMonthly: *monthly}
 	}
 	flags := retentionFlags(pol)
 	if len(flags) == 0 {
-		return fmt.Errorf("%s", i18n.T("nincs megőrzési szabály (pl. --keep-daily 7 --keep-weekly 4 --keep-monthly 12)"))
+		return fmt.Errorf("%s", i18n.T("a beállítás szerint minden mentés megmarad (keep_all); adj meg szabályt, pl. --keep-last 3"))
 	}
 	loc, err := app.open(ctx, &d, false)
 	if err != nil {

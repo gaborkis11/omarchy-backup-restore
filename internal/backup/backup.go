@@ -49,6 +49,10 @@ type Result struct {
 	Manifest     *manifest.Manifest
 	Warnings     []string
 	Duration     time.Duration
+	// Backups is the number of complete runs on the destination after
+	// pruning; OtherHosts of them were made on another machine.
+	Backups    int
+	OtherHosts int
 }
 
 // RunID makes a sortable run id.
@@ -328,6 +332,14 @@ func Run(ctx context.Context, env *sys.Env, inv *inventory.Inventory, loc *engin
 			emit(Event{Phase: "prune", Message: fmt.Sprintf(i18n.T("%d régi mentés törölve."), n)})
 		}
 	}
+	if metas, err := repo.Snapshots(ctx, "obr-meta"); err == nil {
+		res.Backups = len(metas)
+		for _, s := range metas {
+			if h := s.Tag("src-"); h != "" && h != m.Source.Host {
+				res.OtherHosts++
+			}
+		}
+	}
 	loc.Sync(ctx)
 	res.Duration = time.Since(start)
 	emit(Event{Phase: "done", Message: i18n.T("Kész.")})
@@ -477,4 +489,13 @@ func LoadLast(env *sys.Env, dest string) *manifest.Manifest {
 		return nil
 	}
 	return m
+}
+
+// CountText describes how many backups the destination holds now.
+func CountText(res *Result) string {
+	s := fmt.Sprintf(i18n.T("A célhelyen most %d mentés van (a legutóbbi a visszaállítás alapértelmezése)."), res.Backups)
+	if res.OtherHosts > 0 {
+		s += fmt.Sprintf(i18n.T(" Ebből %d másik gépről való."), res.OtherHosts)
+	}
+	return s
 }

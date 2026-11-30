@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -58,17 +59,45 @@ type Schedule struct {
 	OnCalendar  string `toml:"on_calendar"` // systemd OnCalendar, e.g. "daily" or "Sun 20:00"
 }
 
-// Retention policy (zero = keep everything).
+// DefaultKeepLast is the policy when none is set: the backup mirrors the
+// machine (what is deleted here wears out of the backup), and the last few
+// runs are the safety net against mistakes.
+const DefaultKeepLast = 3
+
+// Retention policy. All zero means the default (keep the last
+// DefaultKeepLast runs); KeepAll turns pruning off.
 type Retention struct {
-	KeepLast    int `toml:"keep_last"`
-	KeepDaily   int `toml:"keep_daily"`
-	KeepWeekly  int `toml:"keep_weekly"`
-	KeepMonthly int `toml:"keep_monthly"`
+	KeepAll     bool `toml:"keep_all,omitempty"`
+	KeepLast    int  `toml:"keep_last"`
+	KeepDaily   int  `toml:"keep_daily"`
+	KeepWeekly  int  `toml:"keep_weekly"`
+	KeepMonthly int  `toml:"keep_monthly"`
 }
 
-// Empty reports whether the policy keeps everything.
+// Empty reports whether no explicit numbers are set.
 func (r Retention) Empty() bool {
 	return r.KeepLast == 0 && r.KeepDaily == 0 && r.KeepWeekly == 0 && r.KeepMonthly == 0
+}
+
+// Flags returns the restic forget flags of the policy (nil = keep everything).
+func (r Retention) Flags() []string {
+	if r.KeepAll {
+		return nil
+	}
+	if r.Empty() {
+		r.KeepLast = DefaultKeepLast
+	}
+	var out []string
+	add := func(flag string, n int) {
+		if n > 0 {
+			out = append(out, flag, strconv.Itoa(n))
+		}
+	}
+	add("--keep-last", r.KeepLast)
+	add("--keep-daily", r.KeepDaily)
+	add("--keep-weekly", r.KeepWeekly)
+	add("--keep-monthly", r.KeepMonthly)
+	return out
 }
 
 // Config is the whole file.

@@ -208,9 +208,11 @@ func (s *settingsScreen) Init(a *App) tea.Cmd {
 	}
 	fields := []*field{
 		choiceField("lang", "Language / Nyelv", []string{"English", "Magyar"}, langIdx, ""),
-		newField("daily", i18n.T("Napi mentések"), num(r.KeepDaily), i18n.T("Ennyi napra visszamenőleg naponta egy mentés marad. Üres = mind marad."), fText),
+		newField("last", i18n.T("Megtartott mentések"), num(r.KeepLast), fmt.Sprintf(i18n.T("Az utolsó ennyi mentés marad meg, a régebbiek törlődnek. Üres = %d (ha a napi/heti/havi is üres)."), config.DefaultKeepLast), fText),
+		newField("daily", i18n.T("Napi mentések"), num(r.KeepDaily), i18n.T("Ennyi napra visszamenőleg naponta egy mentés marad."), fText),
 		newField("weekly", i18n.T("Heti mentések"), num(r.KeepWeekly), i18n.T("Ennyi hétre visszamenőleg hetente egy."), fText),
 		newField("monthly", i18n.T("Havi mentések"), num(r.KeepMonthly), i18n.T("Ennyi hónapra visszamenőleg havonta egy."), fText),
+		toggleField("keepall", i18n.T("Minden mentés maradjon"), r.KeepAll, i18n.T("Semmit nem töröl a régi mentésekből (a fenti számok ilyenkor nem számítanak).")),
 		toggleField("consistent", i18n.T("Konzisztens mentés"), a.d.Config.ConsistentSnapshot,
 			i18n.T("Mindig btrfs pillanatképből mentsen (futó programok mellett is ép adatbázisok). Rendszergazdai jogot kér.")),
 	}
@@ -236,12 +238,13 @@ func (s *settingsScreen) Update(a *App, msg tea.Msg) tea.Cmd {
 		n, err := strconv.Atoi(v)
 		return n, err == nil && n >= 0
 	}
-	var ok1, ok2, ok3 bool
-	r := config.Retention{}
+	var ok0, ok1, ok2, ok3 bool
+	r := config.Retention{KeepAll: s.f.value("keepall") != ""}
+	r.KeepLast, ok0 = atoi("last")
 	r.KeepDaily, ok1 = atoi("daily")
 	r.KeepWeekly, ok2 = atoi("weekly")
 	r.KeepMonthly, ok3 = atoi("monthly")
-	if !ok1 || !ok2 || !ok3 {
+	if !ok0 || !ok1 || !ok2 || !ok3 {
 		s.f.err = i18n.T("Számot adj meg (vagy hagyd üresen).")
 		return nil
 	}

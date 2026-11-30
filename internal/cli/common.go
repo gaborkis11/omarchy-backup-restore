@@ -254,22 +254,7 @@ func isRunning(r runner.Runner) func(string) bool {
 	}
 }
 
-func retentionFlags(r config.Retention) []string {
-	var out []string
-	if r.KeepLast > 0 {
-		out = append(out, "--keep-last", fmt.Sprint(r.KeepLast))
-	}
-	if r.KeepDaily > 0 {
-		out = append(out, "--keep-daily", fmt.Sprint(r.KeepDaily))
-	}
-	if r.KeepWeekly > 0 {
-		out = append(out, "--keep-weekly", fmt.Sprint(r.KeepWeekly))
-	}
-	if r.KeepMonthly > 0 {
-		out = append(out, "--keep-monthly", fmt.Sprint(r.KeepMonthly))
-	}
-	return out
-}
+func retentionFlags(r config.Retention) []string { return r.Flags() }
 
 func notify(title, body string) {
 	if p, err := exec.LookPath("omarchy-notification-send"); err == nil {

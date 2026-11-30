@@ -302,6 +302,9 @@ func TestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("második backup: %v", err)
 	}
+	if res2.Backups != 2 {
+		t.Errorf("a célhelyen lévő mentések száma: %d", res2.Backups)
+	}
 	if res2.Manifest.Stats.FilesUnchanged == 0 {
 		t.Errorf("a második mentés nem növekményes: %+v", res2.Manifest.Stats)
 	}

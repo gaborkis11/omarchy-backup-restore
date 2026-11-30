@@ -168,7 +168,7 @@ func (s *backupList) Update(a *App, msg tea.Msg) tea.Cmd {
 			}
 			pol := retention(a.d.Config.Retention)
 			if len(pol) == 0 {
-				return push(newMessage(i18n.T("Nincs megőrzési szabály"), []string{a.th.text.Render(i18n.T("Állítsd be a Beállítások menüben, meddig őrizzük a régi mentéseket."))}))
+				return push(newMessage(i18n.T("Minden mentés megmarad"), []string{a.th.text.Render(i18n.T("A Beállításokban a „Minden mentés maradjon” be van kapcsolva; kapcsold ki, ha a régieket törölni szeretnéd."))}))
 			}
 			s.busy, s.status = true, i18n.T("Régi mentések törlése…")
 			loc := s.loc
