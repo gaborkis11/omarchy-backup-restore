@@ -427,3 +427,249 @@ exclude = ["venv", "dist", "__pycache__", "build"]
 recipe = "./install.sh"
 note = "Visszaállításkor a program újra letölti a GitHubról, visszateszi a config.json-t, majd felajánlja az ./install.sh futtatását (az újra felépíti a Python-környezetet)."
 note_en = "On restore it is downloaded from GitHub again, config.json is put back, and ./install.sh is offered (it rebuilds the Python environment)."
+
+# ───────────────────────── soha nem mentett utak ─────────────────────────
+# [[skip]]: home-relatív út (a végén * = előtag), amit a felmérés soha nem
+# ajánl fel. Minden mentés jelentése felsorolja a létezőket a méretükkel és
+# az okkal, így látszik, mi marad ki. A dconf-ot a „replay:dconf” tétel
+# menti szövegként; a többi saját részt a fenti appok és tételek.
+
+[[skip]]
+path = ".cache"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".cache*"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".nv"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".npm"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".config/pulse"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".config/ibus"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".config/fcitx"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".local/share/gvfs-metadata"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".local/share/recently-used.xbel"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".lesshst"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".wget-hsts"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".python_history"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".node_repl_history"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".xsession-errors*"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".bun/install/cache"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".gradle/caches"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".m2/repository"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".local/state/lazygit"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".local/state/herdr"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".local/state/tensaku"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = "go/pkg"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".local/share/pnpm"
+reason = "Gyorsítótár, magától újraépül."
+reason_en = "Cache, rebuilds itself."
+
+[[skip]]
+path = ".cargo/registry"
+reason = "Fejlesztőeszközök letöltött tára; a csomagkezelőjük újra letölti."
+reason_en = "Downloaded toolchains and packages; their package manager fetches them again."
+
+[[skip]]
+path = ".rustup"
+reason = "Fejlesztőeszközök letöltött tára; a csomagkezelőjük újra letölti."
+reason_en = "Downloaded toolchains and packages; their package manager fetches them again."
+
+[[skip]]
+path = ".local/share/mise"
+reason = "Fejlesztőeszközök letöltött tára; a csomagkezelőjük újra letölti."
+reason_en = "Downloaded toolchains and packages; their package manager fetches them again."
+
+[[skip]]
+path = ".local/state/mise"
+reason = "Fejlesztőeszközök letöltött tára; a csomagkezelőjük újra letölti."
+reason_en = "Downloaded toolchains and packages; their package manager fetches them again."
+
+[[skip]]
+path = ".config/go"
+reason = "Fejlesztőeszközök letöltött tára; a csomagkezelőjük újra letölti."
+reason_en = "Downloaded toolchains and packages; their package manager fetches them again."
+
+[[skip]]
+path = ".local/share/go"
+reason = "Fejlesztőeszközök letöltött tára; a csomagkezelőjük újra letölti."
+reason_en = "Downloaded toolchains and packages; their package manager fetches them again."
+
+[[skip]]
+path = ".local/share/nvim"
+reason = "Fejlesztőeszközök letöltött tára; a csomagkezelőjük újra letölti."
+reason_en = "Downloaded toolchains and packages; their package manager fetches them again."
+
+[[skip]]
+path = ".local/state/nvim"
+reason = "Fejlesztőeszközök letöltött tára; a csomagkezelőjük újra letölti."
+reason_en = "Downloaded toolchains and packages; their package manager fetches them again."
+
+[[skip]]
+path = ".local/share/flatpak"
+reason = "Fejlesztőeszközök letöltött tára; a csomagkezelőjük újra letölti."
+reason_en = "Downloaded toolchains and packages; their package manager fetches them again."
+
+[[skip]]
+path = ".local/share/obr"
+reason = "Az obr saját programja és állapota (a jelszavak soha nem kerülnek a mentésbe)."
+reason_en = "obr's own program and state (passwords never go into the backup)."
+
+[[skip]]
+path = ".local/state/obr"
+reason = "Az obr saját programja és állapota (a jelszavak soha nem kerülnek a mentésbe)."
+reason_en = "obr's own program and state (passwords never go into the backup)."
+
+[[skip]]
+path = ".config/obr/secrets"
+reason = "Az obr saját programja és állapota (a jelszavak soha nem kerülnek a mentésbe)."
+reason_en = "obr's own program and state (passwords never go into the backup)."
+
+[[skip]]
+path = ".local/state/omarchy"
+reason = "Az Omarchy kezeli (telepítéskor újra létrejön); a saját részeket külön tételek mentik."
+reason_en = "Managed by Omarchy (created again on install); your own parts are saved by separate items."
+
+[[skip]]
+path = ".local/share/omarchy"
+reason = "Az Omarchy kezeli (telepítéskor újra létrejön); a saját részeket külön tételek mentik."
+reason_en = "Managed by Omarchy (created again on install); your own parts are saved by separate items."
+
+[[skip]]
+path = ".config/hypr.backup-*"
+reason = "Az Omarchy kezeli (telepítéskor újra létrejön); a saját részeket külön tételek mentik."
+reason_en = "Managed by Omarchy (created again on install); your own parts are saved by separate items."
+
+[[skip]]
+path = ".config/menus"
+reason = "Az Omarchy kezeli (telepítéskor újra létrejön); a saját részeket külön tételek mentik."
+reason_en = "Managed by Omarchy (created again on install); your own parts are saved by separate items."
+
+[[skip]]
+path = ".local/share/desktop-directories"
+reason = "Az Omarchy kezeli (telepítéskor újra létrejön); a saját részeket külön tételek mentik."
+reason_en = "Managed by Omarchy (created again on install); your own parts are saved by separate items."
+
+[[skip]]
+path = ".gtkrc-2.0"
+reason = "Az Omarchy kezeli (telepítéskor újra létrejön); a saját részeket külön tételek mentik."
+reason_en = "Managed by Omarchy (created again on install); your own parts are saved by separate items."
+
+[[skip]]
+path = ".config/systemd"
+reason = "Külön tétel menti: saját unitfájlok, bekapcsolt szolgáltatások, indítók és webappok."
+reason_en = "Saved by separate items: own unit files, enabled services, launchers and web apps."
+
+[[skip]]
+path = ".local/share/applications"
+reason = "Külön tétel menti: saját unitfájlok, bekapcsolt szolgáltatások, indítók és webappok."
+reason_en = "Saved by separate items: own unit files, enabled services, launchers and web apps."
+
+[[skip]]
+path = ".local/share/Trash"
+reason = "Munkamenet- és gépállapot, új gépen nem használható."
+reason_en = "Session and machine state, not usable on a new machine."
+
+[[skip]]
+path = ".config/dconf"
+reason = "Munkamenet- és gépállapot, új gépen nem használható."
+reason_en = "Session and machine state, not usable on a new machine."
+
+[[skip]]
+path = ".local/share/sddm"
+reason = "Munkamenet- és gépállapot, új gépen nem használható."
+reason_en = "Session and machine state, not usable on a new machine."
+
+[[skip]]
+path = ".Xauthority"
+reason = "Munkamenet- és gépállapot, új gépen nem használható."
+reason_en = "Session and machine state, not usable on a new machine."
+
+[[skip]]
+path = ".dbus"
+reason = "Munkamenet- és gépállapot, új gépen nem használható."
+reason_en = "Session and machine state, not usable on a new machine."
+
+[[skip]]
+path = ".local/state/gh"
+reason = "Munkamenet- és gépállapot, új gépen nem használható."
+reason_en = "Session and machine state, not usable on a new machine."

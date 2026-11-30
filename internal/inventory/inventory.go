@@ -3,8 +3,11 @@
 package inventory
 
 import (
+	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/gaborkis11/omarchy-backup-restore/internal/i18n"
 
 	"github.com/gaborkis11/omarchy-backup-restore/internal/manifest"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/sys"
@@ -48,6 +51,8 @@ type Inventory struct {
 	// Pending are item ids to ask about before the backup (new unknown app
 	// data, large new personal folders); see Scanner.markPending.
 	Pending []string
+	// Skipped are existing paths that are never offered (catalog [[skip]]).
+	Skipped []Skipped
 	// LargeItem is the threshold the scan used for large folders.
 	LargeItem int64
 	// Warnings collected while scanning (unreadable dirs etc.).
@@ -179,4 +184,68 @@ func (inv *Inventory) RunningApps(isRunning func(string) bool) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// Skipped is a never-offered path found on this machine.
+type Skipped struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
+	Size   int64  `json:"size"`
+}
+
+// LeftOutEntry is something on this machine that is not in the backup.
+type LeftOutEntry struct {
+	Label  string
+	Size   int64
+	Reason string
+}
+
+// LeftOut lists unselected items and never-offered paths, largest first.
+func LeftOut(inv *Inventory) []LeftOutEntry {
+	pending := map[string]bool{}
+	for _, id := range inv.Pending {
+		pending[id] = true
+	}
+	var out []LeftOutEntry
+	for _, it := range inv.Items {
+		if it.Selected || it.Kind != KindFiles && it.Kind != KindSeed {
+			continue
+		}
+		reason := i18n.T("nincs kijelölve")
+		if pending[it.ID] {
+			reason = i18n.T("döntésre vár")
+		}
+		out = append(out, LeftOutEntry{Label: it.Label, Size: it.Size, Reason: reason})
+	}
+	for _, sk := range inv.Skipped {
+		out = append(out, LeftOutEntry{Label: "~/" + sk.Path, Size: sk.Size, Reason: sk.Reason})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Size > out[j].Size })
+	return out
+}
+
+// Report is the plain-text backup report: what was saved and what was not.
+func Report(inv *Inventory, warnings []string) string {
+	var b strings.Builder
+	n := 0
+	for _, it := range inv.Items {
+		if it.Selected {
+			n++
+		}
+	}
+	fmt.Fprintf(&b, i18n.T("Mentve: %d tétel, kb. %s.\n"), n, HumanSize(inv.SelectedSize()))
+	if lo := LeftOut(inv); len(lo) > 0 {
+		b.WriteString(i18n.T("\nNincs a mentésben (a legnagyobbak elöl):\n"))
+		for _, e := range lo {
+			fmt.Fprintf(&b, "  %-60s %10s  %s\n", e.Label, HumanSize(e.Size), e.Reason)
+		}
+		b.WriteString(i18n.T("\nA soha nem mentett utak listája és oka: internal/catalog/catalog.toml, [[skip]] bejegyzések.\n"))
+	}
+	if len(warnings) > 0 {
+		b.WriteString(i18n.T("\nFigyelmeztetések:\n"))
+		for _, w := range warnings {
+			b.WriteString("  ! " + w + "\n")
+		}
+	}
+	return b.String()
 }

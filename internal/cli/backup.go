@@ -125,6 +125,13 @@ func cmdBackup(ctx context.Context, args []string) error {
 		msg += " " + backup.CountText(res)
 	}
 	fmt.Println(msg)
+	if len(res.LeftOut) > 0 {
+		fmt.Println(i18n.T("Nincs a mentésben (a legnagyobbak):"))
+		for _, e := range res.LeftOut[:min(len(res.LeftOut), 5)] {
+			fmt.Printf("  %-50s %10s  %s\n", e.Label, inventory.HumanSize(e.Size), e.Reason)
+		}
+		fmt.Println(i18n.T("Teljes jelentés: ") + res.ReportPath)
+	}
 	for _, w := range res.Warnings {
 		fmt.Println("  ! " + w)
 	}

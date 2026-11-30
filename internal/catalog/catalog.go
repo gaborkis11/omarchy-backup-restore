@@ -67,10 +67,27 @@ type GitProject struct {
 	NoteEN        string   `toml:"note_en"`
 }
 
+// Skip is a home path that is never offered, with the reason shown in the
+// backup report.
+type Skip struct {
+	Path     string `toml:"path"` // home-relative; a trailing * matches a prefix
+	Reason   string `toml:"reason"`
+	ReasonEN string `toml:"reason_en"`
+}
+
+// Localized returns the reason in the current language.
+func (s Skip) Localized() string {
+	if i18n.Lang() == i18n.EN && s.ReasonEN != "" {
+		return s.ReasonEN
+	}
+	return s.Reason
+}
+
 // Catalog is the parsed catalog.
 type Catalog struct {
 	Apps        []App        `toml:"app"`
 	GitProjects []GitProject `toml:"gitproject"`
+	Skips       []Skip       `toml:"skip"`
 }
 
 // Override is a user decision about an "Egyéb" entry.

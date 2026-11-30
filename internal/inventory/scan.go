@@ -37,21 +37,6 @@ var basenameExcludes = []string{
 var heavyProjectDirs = []string{"venv", ".venv", "node_modules", "dist", "build", "target",
 	"__pycache__", ".cache", ".tox", ".mypy_cache", ".pytest_cache", ".gradle", ".next", ".turbo"}
 
-// junk are home-relative paths (or prefixes ending in "*") that are never offered.
-var junk = []string{
-	".cache", ".nv", ".npm", ".cargo/registry", ".rustup", ".local/share/mise", ".local/share/nvim",
-	".local/share/Trash", ".local/share/gvfs-metadata", ".local/share/recently-used.xbel",
-	".local/share/obr", ".local/state/obr", ".config/pulse", ".config/ibus", ".config/fcitx",
-	".lesshst", ".wget-hsts", ".python_history", ".node_repl_history", ".local/state/nvim",
-	".local/state/mise", ".local/state/omarchy", ".config/hypr.backup-*", ".local/share/flatpak",
-	".config/dconf", ".local/share/sddm", ".xsession-errors*", ".Xauthority", ".dbus",
-	".local/state/gh", ".local/share/applications", ".config/systemd", ".local/state/lazygit",
-	".config/obr/secrets", ".local/share/desktop-directories", ".config/menus", ".gtkrc-2.0",
-	".local/share/omarchy", ".local/state/herdr", ".local/state/tensaku", ".cache*",
-	"go/pkg", ".config/go", ".local/share/go", ".local/share/pnpm", ".bun/install/cache",
-	".gradle/caches", ".m2/repository",
-}
-
 // omarchySeedKeys decides which seed groups are shown under "Omarchy".
 var omarchySeedKeys = map[string]string{
 	".config/hypr":                          "Hyprland (ablakkezelő, gyorsbillentyűk, szélre húzás)",
@@ -107,8 +92,8 @@ func (s *Scanner) Scan(ctx context.Context) (*Inventory, error) {
 	s.inv = &Inventory{Status: map[string]string{}, SeedContents: map[string][]byte{}}
 	s.inv.GlobalExcludes = s.globalExcludes()
 	s.matcher = NewMatcher(s.inv.GlobalExcludes)
-	for _, j := range junk {
-		s.claim(j)
+	for _, sk := range s.Catalog.Skips {
+		s.claim(sk.Path)
 	}
 
 	s.scanCatalog()
@@ -126,6 +111,7 @@ func (s *Scanner) Scan(ctx context.Context) (*Inventory, error) {
 	s.machineSpecific()
 	s.compare()
 	s.markPending()
+	s.listSkipped()
 	return s.inv, nil
 }
 
@@ -1126,4 +1112,25 @@ func (s *Scanner) scanModels() {
 		Label:    i18n.T("Hugging Face modellek név szerint: ") + strings.Join(names, ", "),
 		Detail:   detail,
 		Selected: true})
+}
+
+// listSkipped records the existing never-offered paths with size and reason,
+// for the backup report.
+func (s *Scanner) listSkipped() {
+	seen := map[string]bool{}
+	for _, sk := range s.Catalog.Skips {
+		var rels []string
+		if strings.HasSuffix(sk.Path, "*") {
+			rels = s.expand([]string{sk.Path})
+		} else if sys.Exists(s.Env.Abs(sk.Path)) {
+			rels = []string{sk.Path}
+		}
+		for _, rel := range rels {
+			if seen[rel] {
+				continue
+			}
+			seen[rel] = true
+			s.inv.Skipped = append(s.inv.Skipped, Skipped{Path: rel, Reason: sk.Localized(), Size: Measure(s.Env.Abs(rel), nil).Size})
+		}
+	}
 }

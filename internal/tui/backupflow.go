@@ -485,6 +485,13 @@ func newBackupSummary(d config.Destination, res *backup.Result, loc *engine.Loca
 	if res.Backups > 0 {
 		lines = append(lines, "", "  "+backup.CountText(res))
 	}
+	if len(res.LeftOut) > 0 {
+		lines = append(lines, "", i18n.T("  Nincs a mentésben (a legnagyobbak):"))
+		for _, e := range res.LeftOut[:min(len(res.LeftOut), 6)] {
+			lines = append(lines, fmt.Sprintf("    %-40s %10s  %s", truncate(e.Label, 40), inventory.HumanSize(e.Size), e.Reason))
+		}
+		lines = append(lines, i18n.T("    Teljes lista: ")+res.ReportPath)
+	}
 	if len(res.Warnings) > 0 {
 		lines = append(lines, "", fmt.Sprintf(i18n.T("  ! %d figyelmeztetés:"), len(res.Warnings)))
 		for _, w := range res.Warnings[:min(len(res.Warnings), 6)] {

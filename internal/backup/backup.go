@@ -53,6 +53,10 @@ type Result struct {
 	// pruning; OtherHosts of them were made on another machine.
 	Backups    int
 	OtherHosts int
+	// LeftOut lists what is not in this backup (largest first); the full
+	// text report is at ReportPath (and report.txt in the meta snapshot).
+	LeftOut    []inventory.LeftOutEntry
+	ReportPath string
 }
 
 // RunID makes a sortable run id.
@@ -297,8 +301,15 @@ func Run(ctx context.Context, env *sys.Env, inv *inventory.Inventory, loc *engin
 	if err := m.Write(filepath.Join(metaDir, "manifest.json")); err != nil {
 		return nil, err
 	}
+	report := inventory.Report(inv, m.Warnings)
+	res.LeftOut = inventory.LeftOut(inv)
+	_ = os.WriteFile(filepath.Join(metaDir, "report.txt"), []byte(report), 0o600)
+	res.ReportPath = filepath.Join(env.StateDir, "last-report-"+tagSafe(o.DestName)+".txt")
+	if err := os.MkdirAll(env.StateDir, 0o700); err == nil {
+		_ = os.WriteFile(res.ReportPath, []byte(report), 0o600)
+	}
 	metaPaths := []string{"manifest.json"}
-	for _, n := range []string{"seeds", "dconf.ini", "system.tar"} {
+	for _, n := range []string{"report.txt", "seeds", "dconf.ini", "system.tar"} {
 		if sys.Exists(filepath.Join(metaDir, n)) {
 			metaPaths = append(metaPaths, n)
 		}

@@ -291,6 +291,19 @@ func TestRoundTrip(t *testing.T) {
 	if res.DataSnapshot == "" || res.MetaSnapshot == "" {
 		t.Fatalf("hiányzó snapshot: %+v", res)
 	}
+	rpt := read(t, res.ReportPath)
+	if !strings.Contains(rpt, "~/.cache") || !strings.Contains(rpt, "Cache") && !strings.Contains(rpt, "Gyorsítótár") {
+		t.Errorf("a jelentésből hiányzik a kihagyott gyorsítótár:\n%s", rpt)
+	}
+	foundCache := false
+	for _, e := range res.LeftOut {
+		if e.Label == "~/.cache" && e.Size > 0 {
+			foundCache = true
+		}
+	}
+	if !foundCache {
+		t.Errorf("kimaradt tételek: %+v", res.LeftOut)
+	}
 	if !exists(filepath.Join(loc.Base, "kit/restore.sh")) || !exists(filepath.Join(loc.Base, "LEIRAS.txt")) {
 		t.Error("a kit nem jött létre")
 	}
