@@ -98,6 +98,8 @@ Ha a gépen még nincs fent a program, előbb csináld meg a [0. részt](#0-rés
    - `m`: mindig mentse, `s`: soha ne mentse (megjegyzi, többet nem kérdez);
    - `n`: tovább.
 
+   <p align="center"><img src="docs/screenshots/12-decide.png" width="70%" alt="Döntésre váró tételek"></p>
+
 7. **Mit mentsünk?** Megjelennek a kategóriák, pipákkal.
    - Az alapbeállítás jó, **nem kell semmit változtatnod**. Minden be van pipálva, kivéve az 1 GB-nál nagyobb mappákat. Az AI-modelleknek csak a neve kerül a mentésbe.
    - Ha bele akarsz nézni: `Enter` kinyit egy kategóriát, alul látod, mi van benne. `Space` ki- vagy bepipál.

@@ -129,6 +129,9 @@ The first start asks for the language. You can change it later in **Settings**.
 3. **Where to?** Pick the drive (for example `Drive: BACKUP`) and press Enter. `obr` remembers it, and next time it goes straight to the next step.
 4. **Wait a few seconds** while it surveys the machine.
 5. **Decide about new data** (only when there is something): large folders (1 GB or more) and data of programs `obr` does not know. `Space` backs up this time or not; `m` = always, `s` = never (remembered). `n` continues.
+
+   <p align="center"><img src="docs/screenshots/12-decide.png" width="70%" alt="Deciding about large and unknown data"></p>
+
 6. **What should be saved?** The defaults are good; you do not have to change anything.
    - `Enter` opens a category, and the panel at the bottom explains the highlighted item.
    - `Space` ticks or unticks.
