@@ -175,3 +175,39 @@ func PendingMigrations(env *sys.Env, src *Source) []Migration {
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
+
+// RootNeeds lists what the selected items need administrator rights for, so
+// the user knows why sudo asks for the password (shown before it asks).
+func RootNeeds(src *Source, selected map[string]bool) []string {
+	var out []string
+	add := func(s string) {
+		for _, x := range out {
+			if x == s {
+				return
+			}
+		}
+		out = append(out, s)
+	}
+	for _, it := range src.Manifest.Items {
+		if !it.Selected || !selected[it.ID] {
+			continue
+		}
+		switch {
+		case it.Kind == inventory.KindPackage:
+			add(i18n.T("programok telepítése"))
+		case it.ID == "sys:units":
+			add(i18n.T("rendszerszolgáltatások bekapcsolása"))
+		case it.ID == "sys:groups":
+			add(i18n.T("csoporttagság"))
+		case it.ID == "sys:locale" || it.ID == "sys:hostname":
+			add(i18n.T("billentyűzet, időzóna, gépnév"))
+		case it.ID == "sys:network" || it.ID == "sys:bluetooth" || it.ID == "sys:printers" || strings.HasPrefix(it.ID, "etc:"):
+			add(i18n.T("rendszerfájlok (/etc, hálózat, Bluetooth, nyomtatók)"))
+		case it.ID == "sys:ufw":
+			add(i18n.T("tűzfalszabályok (ufw)"))
+		case it.ID == "sys:linger":
+			add(i18n.T("linger (csak ha a rendszer nem engedi sudo nélkül)"))
+		}
+	}
+	return out
+}

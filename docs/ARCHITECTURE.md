@@ -69,8 +69,9 @@ Each step's state is written to `~/.local/state/obr/restore-<ts>/journal.json`, 
 2. **packages:** `omarchy-pkg-add` / `omarchy-pkg-aur-add`, only for packages that are missing and available.
 3. **keyring:** stop gnome-keyring, replace the file, start it again.
 4. **system:**
-   - `systemctl enable --now`, `usermod -aG`, `localectl`, `timedatectl`, `hostnamectl`;
-   - `sudo obr helper apply < system.tar` (allowlist; Bluetooth only onto the same adapter).
+   - system units: `systemctl enable --now`; then `usermod -aG`, `localectl`, `timedatectl`, `hostnamectl`;
+   - `sudo obr helper apply < system.tar` (allowlist; Bluetooth only onto the same adapter; an SDDM autologin file gets `User=` set to the user running the restore);
+   - firewall: each saved ufw rule is re-added with `sudo ufw …` (ufw skips existing rules). Rules come from the `### tuple ###` lines of `/etc/ufw/user*.rules`; the files themselves are never restored.
 5. **git:** clone, or `git pull` when the project is already there.
 6. **files:**
    - items marked `replace` are moved to `undo/` first;
@@ -89,6 +90,14 @@ Each step's state is written to `~/.local/state/obr/restore-<ts>/journal.json`, 
     - old home → new home, `/run/user/<uid>`, symlinks;
     - git credential helper paths;
     - `update-desktop-database`, `hyprctl reload`.
+13. **services:** runs last, because it needs the restored files with fixed paths:
+    - `systemctl --user daemon-reload` (own unit files and drop-ins from `~/.config/systemd/user` came back in **files**; `*.wants` links and obr's own `obr-backup.*` units are not backed up);
+    - `loginctl enable-linger` (without sudo first, with sudo if polkit refuses);
+    - `systemctl --user enable --now` for the user units enabled after installation;
+    - crontab: only the missing entries are appended (`crontab -`), old home paths rewritten;
+    - the manual checklist (Tailscale, Claude Code login, Sunshine pairing, browsers, Docker containers that are not backed up, and the user's own `restore_notes` from `config.toml`).
+
+Before sudo asks for the password, the confirmation lists what it is needed for (`restore.RootNeeds`).
 
 ## Root helper
 
@@ -100,7 +109,7 @@ Each step's state is written to `~/.local/state/obr/restore-<ts>/journal.json`, 
   - Bluetooth pairings are written only when `--bt-from` equals `--bt`.
 - `snapshot-create` / `snapshot-delete`: a read-only btrfs snapshot of `/home` at `/home/.obr-snapshot`, used for consistent backups.
 
-The deny list is `inventory.EtcDeny`. The helper's tests check that denied files are rejected.
+Changed `/etc` files are backed up by default (with sudo) and are not selected by default on restore. The deny list is `inventory.EtcDeny`. The helper's tests check that denied files are rejected.
 
 ## Translations
 

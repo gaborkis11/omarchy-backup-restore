@@ -2,6 +2,8 @@ package inventory
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gaborkis11/omarchy-backup-restore/internal/manifest"
+	"github.com/gaborkis11/omarchy-backup-restore/internal/merge"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/sys"
 
 	"github.com/gaborkis11/omarchy-backup-restore/internal/i18n"
@@ -18,6 +21,9 @@ import (
 
 // EtcDeny lists /etc paths (relative to /etc) that obr never backs up or restores.
 // A trailing "/" means the whole directory. The root helper enforces the same list.
+// sddm.conf.d/ is allowed (autologin); the helper rewrites its User= line to
+// the user running the restore. ufw/ stays denied: rules are restored as ufw
+// commands (sys:ufw), never as files.
 var EtcDeny = []string{
 	"machine-id", "fstab", "crypttab", "passwd", "passwd-", "shadow", "shadow-", "group", "group-",
 	"gshadow", "gshadow-", "subuid", "subuid-", "subgid", "subgid-", "hostname", "localtime",
@@ -25,7 +31,7 @@ var EtcDeny = []string{
 	".pwd.lock", "shells", "sudoers", "sudoers.d/", "pam.d/", "security/", "pacman.conf", "pacman.d/",
 	"mkinitcpio.conf", "mkinitcpio.conf.d/", "mkinitcpio.d/", "default/limine", "kernel/",
 	"limine-entry-tool.conf", "limine-entry-tool.d/", "limine-snapper-sync.conf", "snapper/", "conf.d/snapper",
-	"sddm.conf.d/", "ssh/ssh_host_*", "ssl/", "ca-certificates/", "pki/", "systemd/system/",
+	"ssh/ssh_host_*", "ssl/", "ca-certificates/", "pki/", "systemd/system/",
 	"systemd/user/", "NetworkManager/system-connections/", "cups/", "chromium/policies/",
 	"opt/chrome/policies/", "os-release", "mtab", "printcap", "fstab.*", "cni/", "omarchy/",
 	"ufw/", "default/ufw", "plymouth/", "nsswitch.conf", "profile.d/omarchy*", "skel/",
@@ -75,7 +81,70 @@ func (s *Scanner) scanSystem(ctx context.Context) {
 	if len(sy.UserUnits) > 0 {
 		s.add(&Item{ID: "sys:user-units", Category: "system", Kind: KindSystem,
 			Label:    i18n.T("Saját háttérszolgáltatások: ") + strings.Join(sy.UserUnits, ", "),
+			Detail:   i18n.T("Visszaállításkor a fájlok után kapcsoljuk be őket, hogy a saját unitfájlok már a helyükön legyenek."),
 			Selected: true})
+	}
+	// unit files and drop-ins the user wrote (the *.wants links are recreated
+	// by enabling the units on restore)
+	if files := userUnitFiles(e.Home); len(files) > 0 {
+		sy.UserUnitFiles = files
+		var names []string
+		for _, f := range files {
+			names = append(names, strings.TrimPrefix(f, ".config/systemd/user/"))
+		}
+		it := s.add(&Item{ID: "sys:user-unit-files", Category: "system", Kind: KindFiles,
+			Label:  i18n.T("Saját systemd-unitfájlok: ") + strings.Join(names, ", "),
+			Detail: i18n.T("A ~/.config/systemd/user alatti saját unitok és kiegészítések (drop-in). Visszaállításkor a fájlok után újratöltjük a systemd-t, és csak utána kapcsoljuk be a szolgáltatásokat."),
+			Paths:  files, Selected: true})
+		it.Size, _ = s.measure(files, nil)
+	}
+	// linger: the user's services start at boot, without logging in
+	if sys.Exists(filepath.Join(filepath.Dir(e.EtcDir), "var/lib/systemd/linger", e.User)) {
+		sy.Linger = true
+		s.add(&Item{ID: "sys:linger", Category: "system", Kind: KindSystem,
+			Label:    i18n.T("Háttérszolgáltatások bejelentkezés nélkül (linger)"),
+			Detail:   i18n.T("A saját háttérszolgáltatások a gép indulásakor elindulnak, akkor is, ha senki nem jelentkezik be (loginctl enable-linger)."),
+			Selected: true})
+	}
+	// crontab
+	if out, err := e.Out(ctx, "crontab", "-l"); err == nil {
+		if entries := merge.CrontabEntries(out); len(entries) > 0 {
+			sy.Crontab = entries
+			s.add(&Item{ID: "sys:crontab", Category: "system", Kind: KindSystem,
+				Label:    fmt.Sprintf(i18n.T("Ütemezett feladatok (crontab): %d db"), len(entries)),
+				Detail:   strings.Join(entries, "\n") + i18n.T("\nVisszaállításkor csak a hiányzó sorokat adjuk hozzá a meglévő crontabhoz."),
+				Selected: true})
+		}
+	}
+	// firewall rules
+	var ufwTexts []string
+	for _, n := range []string{"ufw/user.rules", "ufw/user6.rules"} {
+		b, err := os.ReadFile(filepath.Join(e.EtcDir, n))
+		switch {
+		case err == nil:
+			ufwTexts = append(ufwTexts, string(b))
+		case errors.Is(err, fs.ErrPermission):
+			s.warn(i18n.T("A tűzfalszabályok (/etc/%s) nem olvashatók, kimaradnak."), n)
+		}
+	}
+	rules, skipped := sys.ParseUFWRules(ufwTexts...)
+	for _, sk := range skipped {
+		s.warn(i18n.T("Ez a tűzfalszabály nem állítható vissza automatikusan: %s"), sk)
+	}
+	if len(rules) > 0 {
+		sy.UFW = rules
+		var sums []string
+		for _, r := range rules {
+			sums = append(sums, r.Summary())
+		}
+		s.add(&Item{ID: "sys:ufw", Category: "system", Kind: KindSystem,
+			Label:    fmt.Sprintf(i18n.T("Tűzfalszabályok (UFW): %d db"), len(rules)),
+			Detail:   strings.Join(sums, "\n") + i18n.T("\nVisszaállításkor ufw-parancsokkal adjuk hozzá őket (sudo); a már meglévő szabályokat az ufw kihagyja."),
+			Selected: true})
+	}
+	// Docker containers are not backed up; their names go to the checklist.
+	if out, err := e.Out(ctx, "docker", "ps", "-a", "--format", "{{.Names}}"); err == nil {
+		sy.DockerContainers = strings.Fields(out)
 	}
 
 	// groups
@@ -206,6 +275,49 @@ func splitNM(l string) []string {
 	return append(parts, cur.String())
 }
 
+// unitSuffixes are the systemd unit types a user writes by hand.
+var unitSuffixes = []string{".service", ".socket", ".timer", ".path", ".target", ".mount", ".automount", ".slice"}
+
+// userUnitFiles lists the user's own unit files and drop-ins in
+// ~/.config/systemd/user (home-relative). *.wants/*.requires links are left
+// out: enabling the units recreates them. obr's own schedule units are left
+// out too: `obr schedule enable` writes them together with the stored password.
+func userUnitFiles(home string) []string {
+	dir := filepath.Join(home, ".config/systemd/user")
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	isUnit := func(n string) bool {
+		for _, suf := range unitSuffixes {
+			if strings.HasSuffix(n, suf) {
+				return true
+			}
+		}
+		return false
+	}
+	var out []string
+	for _, d := range ents {
+		name := d.Name()
+		rel := ".config/systemd/user/" + name
+		switch {
+		case d.IsDir() && strings.HasSuffix(name, ".d"):
+			sub, _ := os.ReadDir(filepath.Join(dir, name))
+			for _, f := range sub {
+				if !f.IsDir() && strings.HasSuffix(f.Name(), ".conf") {
+					out = append(out, rel+"/"+f.Name())
+				}
+			}
+		case d.IsDir():
+			// *.wants, *.requires, *.upholds
+		case isUnit(name) && !strings.HasPrefix(name, "obr-backup."):
+			out = append(out, rel)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // wantsAfter lists unit symlinks in <dir>/*.wants created after t.
 func wantsAfter(dir string, t time.Time) []string {
 	set := map[string]bool{}
@@ -315,8 +427,8 @@ func (s *Scanner) scanEtc(ctx context.Context, inst time.Time) {
 		}
 		s.add(&Item{ID: "etc:" + rel, Category: "system", Kind: KindSystem, NeedsRoot: true,
 			Label:    "/etc/" + rel,
-			Detail:   i18n.T("A telepítés után módosított rendszerfájl. Alapból nem mentjük; visszaállításkor mindig rákérdezünk."),
-			Hardware: hw, Size: size, Selected: false})
+			Detail:   i18n.T("A telepítés után módosított rendszerfájl. Mentjük (rendszergazdai joggal); visszaállításkor alapból nincs kiválasztva, mindig rákérdezünk."),
+			Hardware: hw, Size: size, Selected: true})
 		s.inv.System.EtcFiles = append(s.inv.System.EtcFiles, rel)
 	}
 }

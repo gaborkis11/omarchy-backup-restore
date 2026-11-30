@@ -38,6 +38,7 @@ type Options struct {
 	HelperPath string // absolute path of the obr binary (for `sudo obr helper`)
 	DestName   string
 	Retention  []string // restic forget policy flags, empty = keep everything
+	Notes      []string // the user's restore reminders (config: restore_notes)
 }
 
 // Result of a run.
@@ -188,6 +189,7 @@ func Run(ctx context.Context, env *sys.Env, inv *inventory.Inventory, loc *engin
 
 	m := manifest.New(res.RunID)
 	m.ObrVersion = version.Version
+	m.Notes = append([]string(nil), o.Notes...)
 	m.Source = manifest.Source{Host: sys.Hostname(), User: env.User, UID: env.UID, Home: env.Home,
 		OmarchyVersion: env.OmarchyVersion(ctx), Hardware: sys.DetectHardware(ctx, env)}
 
@@ -234,6 +236,18 @@ func Run(ctx context.Context, env *sys.Env, inv *inventory.Inventory, loc *engin
 	m.Replay = inv.Replay
 	m.System = inv.System
 	m.System.EtcFiles = nil
+	if !sel["sys:crontab"] {
+		m.System.Crontab = nil
+	}
+	if !sel["sys:ufw"] {
+		m.System.UFW = nil
+	}
+	if !sel["sys:linger"] {
+		m.System.Linger = false
+	}
+	if !sel["sys:user-unit-files"] {
+		m.System.UserUnitFiles = nil
+	}
 	for _, it := range inv.Items {
 		if it.Selected && strings.HasPrefix(it.ID, "etc:") {
 			m.System.EtcFiles = append(m.System.EtcFiles, strings.TrimPrefix(it.ID, "etc:"))

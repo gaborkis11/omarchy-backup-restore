@@ -5,6 +5,7 @@ package helper
 
 import (
 	"archive/tar"
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -13,6 +14,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -24,6 +26,7 @@ import (
 
 var (
 	macRe    = regexp.MustCompile(`^([0-9A-F]{2}:){5}[0-9A-F]{2}$`)
+	userRe   = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 	snapshot = "/home/.obr-snapshot"
 )
 
@@ -260,7 +263,21 @@ func apply(ctx context.Context, args []string, r io.Reader, log io.Writer) error
 			if strings.HasPrefix(rel, "etc/NetworkManager/system-connections/") || strings.HasPrefix(rel, "var/lib/bluetooth/") || rel == "etc/cups/printers.conf" {
 				mode = 0o600
 			}
-			if err := writeAtomic(dst, tr, mode); err != nil {
+			var body io.Reader = tr
+			if strings.HasPrefix(rel, "etc/sddm.conf.d/") {
+				// autologin must name the user on this machine, not the old one
+				u := invokingUser()
+				if u == "" {
+					fmt.Fprintln(log, i18n.T("kihagyva (ismeretlen felhasználó):"), hdr.Name)
+					continue
+				}
+				b, err := io.ReadAll(io.LimitReader(tr, 64<<10))
+				if err != nil {
+					return err
+				}
+				body = bytes.NewReader(rewriteAutologinUser(b, u))
+			}
+			if err := writeAtomic(dst, body, mode); err != nil {
 				return err
 			}
 			fmt.Fprintln(log, i18n.T("visszaállítva:"), "/"+rel)
@@ -279,6 +296,41 @@ func apply(ctx context.Context, args []string, r io.Reader, log io.Writer) error
 		}
 	}
 	return nil
+}
+
+// invokingUser is the user who ran `sudo obr helper` (SUDO_USER, set by sudo).
+// Without sudo (tests) it is the current user.
+func invokingUser() string {
+	u := os.Getenv("SUDO_USER")
+	if u == "" && os.Geteuid() != 0 {
+		if cu, err := user.Current(); err == nil {
+			u = cu.Username
+		}
+	}
+	if !userRe.MatchString(u) || u == "root" {
+		return ""
+	}
+	return u
+}
+
+// rewriteAutologinUser sets User= in the [Autologin] section of an SDDM config.
+func rewriteAutologinUser(b []byte, u string) []byte {
+	lines := strings.Split(string(b), "\n")
+	section := ""
+	for i, l := range lines {
+		t := strings.TrimSpace(l)
+		if strings.HasPrefix(t, "[") && strings.HasSuffix(t, "]") {
+			section = strings.ToLower(t)
+			continue
+		}
+		if section != "[autologin]" {
+			continue
+		}
+		if k, _, ok := strings.Cut(t, "="); ok && strings.TrimSpace(k) == "User" {
+			lines[i] = "User=" + u
+		}
+	}
+	return []byte(strings.Join(lines, "\n"))
 }
 
 func writeAtomic(dst string, r io.Reader, mode os.FileMode) error {

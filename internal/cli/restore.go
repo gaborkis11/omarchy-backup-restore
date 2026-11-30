@@ -96,6 +96,9 @@ func cmdRestore(ctx context.Context, args []string) error {
 	if !*yes && !confirm(fmt.Sprintf(i18n.T("Visszaállítsuk a kiválasztott %d tételt erre a gépre?"), len(selected)), false) {
 		return fmt.Errorf("%s", i18n.T("megszakítva"))
 	}
+	if needs := restore.RootNeeds(src, selected); len(needs) > 0 {
+		fmt.Fprintf(os.Stderr, i18n.T("A sudo ehhez kér jelszót: %s.\n"), strings.Join(needs, ", "))
+	}
 	stop, err := ensureSudo(ctx, !*yes || os.Getenv("SUDO_ASKPASS") != "")
 	if err != nil {
 		fmt.Fprintf(os.Stderr, i18n.T("Figyelem: rendszergazdai jog nélkül a programtelepítés és a rendszerbeállítások nem fognak sikerülni (%v).\n"), err)

@@ -80,6 +80,10 @@ type Config struct {
 	ConsistentSnapshot bool   `toml:"consistent_snapshot"`
 	LastDestination    string `toml:"last_destination,omitempty"`
 	Language           string `toml:"language,omitempty"`
+	// RestoreNotes are the user's own reminders for a future restore (e.g. how
+	// to bring back something obr does not handle). They travel in every
+	// backup's manifest and appear in the checklist at the end of a restore.
+	RestoreNotes []string `toml:"restore_notes,omitempty"`
 
 	path string
 }

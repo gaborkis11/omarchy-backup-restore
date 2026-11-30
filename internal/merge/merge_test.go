@@ -67,3 +67,23 @@ func TestSchemaVersion(t *testing.T) {
 		t.Error("séma")
 	}
 }
+
+func TestCrontab(t *testing.T) {
+	backup := CrontabEntries("# daily job\nMAILTO=\"\"\n15 2 * * * /home/alice/bin/sync.sh >> /home/alice/sync.log 2>&1\n\n*/5 * * * * /home/alicex/other\n")
+	if len(backup) != 3 {
+		t.Fatalf("bejegyzések: %q", backup)
+	}
+	cur := "0 1 * * * echo hi\n"
+	merged, added := Crontab(cur, backup, "/home/alice", "/home/bob")
+	want := "0 1 * * * echo hi\nMAILTO=\"\"\n15 2 * * * /home/bob/bin/sync.sh >> /home/bob/sync.log 2>&1\n*/5 * * * * /home/alicex/other\n"
+	if merged != want || len(added) != 3 {
+		t.Errorf("összefésült crontab:\n%s\nvárt:\n%s", merged, want)
+	}
+	again, added2 := Crontab(merged, backup, "/home/alice", "/home/bob")
+	if again != merged || len(added2) != 0 {
+		t.Errorf("második futás változtatott: %q %v", again, added2)
+	}
+	if m, a := Crontab("", []string{"@reboot  /x"}, "", ""); m != "@reboot  /x\n" || len(a) != 1 {
+		t.Errorf("üres crontab: %q", m)
+	}
+}

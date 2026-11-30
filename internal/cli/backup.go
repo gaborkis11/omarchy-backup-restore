@@ -96,6 +96,7 @@ func cmdBackup(ctx context.Context, args []string) error {
 	res, err := backup.Run(ctx, app.Env, inv, loc, backup.Options{
 		Consistent: *consistent || app.Config.ConsistentSnapshot, SkipCheck: *skipCheck,
 		DestName: dest.Name, Retention: retentionFlags(app.Config.Retention),
+		Notes: app.Config.RestoreNotes,
 	}, func(e backup.Event) {
 		if interactive {
 			printEvent(e, &lastLine)

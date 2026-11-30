@@ -107,7 +107,9 @@ type runCtx struct {
 }
 
 // Steps in execution order (ids are stable for the journal).
-var Steps = []string{"preflight", "packages", "keyring", "system", "git", "files", "seeds", "replay", "recipes", "post", "migrations", "fixups"}
+// "services" runs last: user units, linger and crontab need the restored
+// files (unit files, scripts) in place, with home paths already fixed.
+var Steps = []string{"preflight", "packages", "keyring", "system", "git", "files", "seeds", "replay", "recipes", "post", "migrations", "fixups", "services"}
 
 // StepTitle returns a Hungarian title for a step.
 func StepTitle(s string) string {
@@ -136,6 +138,8 @@ func StepTitle(s string) string {
 		return i18n.T("Omarchy frissítő lépések (migrációk)")
 	case "fixups":
 		return i18n.T("Útvonalak javítása, frissítés")
+	case "services":
+		return i18n.T("Saját szolgáltatások, linger és crontab bekapcsolása; teendőlista")
 	}
 	return s
 }
@@ -172,7 +176,7 @@ func Run(ctx context.Context, env *sys.Env, src *Source, o Options, emit func(Ev
 	steps := map[string]func() error{
 		"preflight": r.preflight, "packages": r.packages, "keyring": r.keyring, "system": r.system,
 		"git": r.git, "files": r.files, "seeds": r.seeds, "replay": r.replay, "recipes": r.recipes,
-		"post": r.post, "migrations": r.migrations, "fixups": r.fixups,
+		"post": r.post, "migrations": r.migrations, "fixups": r.fixups, "services": r.services,
 	}
 	for _, s := range Steps {
 		if r.j.Steps[s] == "ok" {
@@ -418,19 +422,6 @@ func (r *runCtx) system() error {
 			}
 		}
 	}
-	if r.has("sys:user-units") {
-		for _, u := range sy.UserUnits {
-			if _, err := r.env.Run(r.ctx, "systemctl", "--user", "cat", u); err != nil {
-				r.warn(i18n.T("A(z) %s felhasználói szolgáltatás nem létezik – kihagyva."), u)
-				continue
-			}
-			if _, err := r.run("systemctl", "--user", "enable", "--now", u); err != nil {
-				r.warn(i18n.T("%s bekapcsolása nem sikerült: %v"), u, err)
-			} else {
-				r.info(i18n.T("Háttérszolgáltatás bekapcsolva: %s"), u)
-			}
-		}
-	}
 	if r.has("sys:groups") {
 		cur, _ := r.env.Out(r.ctx, "id", "-nG")
 		have := map[string]bool{}
@@ -480,7 +471,32 @@ func (r *runCtx) system() error {
 			r.info(i18n.T("Gépnév: %s"), sy.Hostname)
 		}
 	}
-	return r.applySystemTar()
+	err := r.applySystemTar()
+	r.firewall()
+	return err
+}
+
+// firewall re-adds the user's ufw rules; ufw skips rules that already exist.
+func (r *runCtx) firewall() {
+	rules := r.src.Manifest.System.UFW
+	if !r.has("sys:ufw") || len(rules) == 0 {
+		return
+	}
+	if _, err := r.env.Run(r.ctx, "ufw", "version"); err != nil {
+		r.warn("%s", i18n.T("Az ufw nincs telepítve, a tűzfalszabályok kimaradnak."))
+		return
+	}
+	ok := 0
+	for _, rule := range rules {
+		if _, err := r.sudo("ufw", rule.Args()...); err != nil {
+			r.warn(i18n.T("Tűzfalszabály (%s): %v"), rule.Summary(), err)
+			continue
+		}
+		ok++
+	}
+	if ok > 0 {
+		r.info(i18n.T("%d tűzfalszabály a helyén (a már meglévőket az ufw kihagyta)."), ok)
+	}
 }
 
 func (r *runCtx) applySystemTar() error {
@@ -1086,13 +1102,120 @@ func (r *runCtx) fixups() error {
 	if r.has("sys:network") || r.has("sys:bluetooth") {
 		r.info("%s", i18n.T("Hálózat/Bluetooth: ha valami nem jelenik meg, indítsd újra a gépet."))
 	}
+	return nil
+}
+
+// services enables what needs the restored files in place: the user's own
+// units (after a daemon-reload), linger and the crontab. It ends with the
+// manual checklist.
+func (r *runCtx) services() error {
+	sy := r.src.Manifest.System
+	if r.has("sys:user-unit-files") || r.has("sys:user-units") {
+		if _, err := r.run("systemctl", "--user", "daemon-reload"); err != nil {
+			r.warn(i18n.T("systemd újratöltése nem sikerült: %v"), err)
+		}
+	}
+	if r.has("sys:linger") && sy.Linger {
+		r.linger()
+	}
+	if r.has("sys:user-units") {
+		for _, u := range sy.UserUnits {
+			if _, err := r.env.Run(r.ctx, "systemctl", "--user", "cat", u); err != nil {
+				r.warn(i18n.T("A(z) %s felhasználói szolgáltatás nem létezik – kihagyva."), u)
+				continue
+			}
+			if _, err := r.run("systemctl", "--user", "enable", "--now", u); err != nil {
+				r.warn(i18n.T("%s bekapcsolása nem sikerült: %v"), u, err)
+			} else {
+				r.info(i18n.T("Háttérszolgáltatás bekapcsolva: %s"), u)
+			}
+		}
+	}
+	if r.has("sys:crontab") && len(sy.Crontab) > 0 {
+		r.crontab()
+	}
+	r.checklist()
+	return nil
+}
+
+func (r *runCtx) linger() {
+	u := r.env.User
+	if cur, _ := r.env.Out(r.ctx, "loginctl", "show-user", u, "--property=Linger", "--value"); cur == "yes" {
+		r.info("%s", i18n.T("A linger már be van kapcsolva."))
+		return
+	}
+	// polkit usually lets a user enable linger for themselves; sudo otherwise
+	if _, err := r.run("loginctl", "enable-linger", u); err != nil {
+		if _, err := r.sudo("loginctl", "enable-linger", u); err != nil {
+			r.warn(i18n.T("A linger bekapcsolása nem sikerült: %v"), err)
+			return
+		}
+	}
+	r.info("%s", i18n.T("Linger bekapcsolva: a saját háttérszolgáltatások bejelentkezés nélkül is elindulnak."))
+}
+
+func (r *runCtx) crontab() {
+	sy := r.src.Manifest.System
+	res, err := r.env.Run(r.ctx, "crontab", "-l")
+	cur := string(res.Stdout)
+	if err != nil {
+		switch {
+		case runner.Code(err) == 127:
+			r.warn("%s", i18n.T("A crontab parancs hiányzik (telepítsd a cronie csomagot); az ütemezett feladatok kimaradnak."))
+			return
+		case strings.Contains(string(res.Stderr), "no crontab"):
+			cur = ""
+		case runner.Code(err) == 1 && len(res.Stdout) == 0:
+			cur = "" // cronie: "no crontab for USER" (exit 1)
+		default:
+			r.warn(i18n.T("A jelenlegi crontab nem olvasható (%v); nem írjuk felül."), err)
+			return
+		}
+	}
+	merged, added := merge.Crontab(cur, sy.Crontab, r.src.Manifest.Source.Home, r.env.Home)
+	if len(added) == 0 {
+		r.info("%s", i18n.T("A crontab már tartalmazza a mentett feladatokat."))
+		return
+	}
+	if !r.o.DryRun {
+		if _, err := r.env.Runner.Run(r.ctx, runner.Cmd{Name: "crontab", Args: []string{"-"}, Stdin: strings.NewReader(merged)}); err != nil {
+			r.warn(i18n.T("A crontab visszaállítása nem sikerült: %v"), err)
+			return
+		}
+	}
+	r.info(i18n.T("Crontab: %d ütemezett feladat visszatéve."), len(added))
+	r.manual("%s", i18n.T("Ütemezett feladatok (crontab -l): ellenőrizd, hogy a szkriptjeik, programjaik és konténereik is a helyükön vannak."))
+}
+
+// checklist adds the steps obr cannot do for the user.
+func (r *runCtx) checklist() {
+	m := r.src.Manifest
 	if r.has("pkg:tailscale") || sys.Exists("/usr/bin/tailscale") && r.has("sys:units") {
 		r.manual("%s", i18n.T("Tailscale: jelentkezz be újra: sudo tailscale up --operator=$USER --accept-routes"))
+	}
+	if r.has("app:claude-code") || r.has("secret:claude-code") {
+		r.manual("%s", i18n.T("Claude Code: indítsd el a claude parancsot, és nézd meg, be vagy-e jelentkezve (ha nem: /login)."))
+	}
+	if r.has("pkg:sunshine") || r.has("other:.config/sunshine") {
+		r.manual("%s", i18n.T("Sunshine: ha a Moonlight nem csatlakozik, párosítsd újra a webfelületen (https://localhost:47990)."))
+	}
+	for _, id := range []string{"app:google-chrome", "app:chromium", "app:brave", "app:firefox"} {
+		if r.has(id) {
+			r.manual("%s", i18n.T("Böngészők: ellenőrizd a fiókokat és a szinkronizálást (a mentett belépések a kulcstartóval jönnek vissza)."))
+			break
+		}
+	}
+	if len(m.System.DockerContainers) > 0 {
+		r.manual(i18n.T("Docker-konténerek nincsenek a mentésben: %s. Ezeket a saját mentésükből állítsd vissza."), strings.Join(m.System.DockerContainers, ", "))
+	}
+	for _, n := range m.Notes {
+		if n = strings.TrimSpace(n); n != "" {
+			r.manual("%s", n)
+		}
 	}
 	if r.rep.NeedsRelogin {
 		r.manual("%s", i18n.T("Jelentkezz ki és be (vagy indítsd újra a gépet), hogy a kulcstartó és a csoporttagság érvényesüljön."))
 	}
-	return nil
 }
 
 func listDir(p string) []string {

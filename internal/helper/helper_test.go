@@ -80,12 +80,12 @@ func TestApplyOtherAdapterSkipsBluetooth(t *testing.T) {
 }
 
 func TestDeniedEtcRejected(t *testing.T) {
-	for _, f := range []string{"fstab", "shadow", "sudoers.d/x", "pacman.d/mirrorlist", "default/limine", "../etc/passwd", "/etc/passwd", "sddm.conf.d/autologin.conf", "ssh/ssh_host_ed25519_key"} {
+	for _, f := range []string{"fstab", "shadow", "sudoers.d/x", "pacman.d/mirrorlist", "default/limine", "../etc/passwd", "/etc/passwd", "ufw/user.rules", "ssh/ssh_host_ed25519_key"} {
 		if err := validEtc(f); err == nil {
 			t.Errorf("elfogadta: %s", f)
 		}
 	}
-	for _, f := range []string{"docker/daemon.json", "cron.d/backup", "hosts"} {
+	for _, f := range []string{"docker/daemon.json", "cron.d/backup", "hosts", "sddm.conf.d/autologin.conf"} {
 		if err := validEtc(f); err != nil {
 			t.Errorf("elutasította: %s (%v)", f, err)
 		}
@@ -116,5 +116,36 @@ func TestCollect(t *testing.T) {
 	}
 	if err := collect([]string{"--etc", "fstab"}, &out); err == nil {
 		t.Error("az fstab gyűjtését el kellett volna utasítani")
+	}
+}
+
+func TestApplyAutologinUsesTargetUser(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("rootként nem futtatjuk")
+	}
+	root := t.TempDir()
+	t.Setenv("OBR_HELPER_ROOT", root)
+	t.Setenv("SUDO_USER", "newuser")
+	tarball := mkTar(t, map[string]string{
+		"etc/sddm.conf.d/50-autologin.conf": "[Autologin]\nUser=olduser\nSession=hyprland-uwsm\n\n[Users]\nUser=keep\n",
+	})
+	var log bytes.Buffer
+	if err := apply(context.Background(), []string{"--etc", "sddm.conf.d/50-autologin.conf"}, tarball, &log); err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(filepath.Join(root, "etc/sddm.conf.d/50-autologin.conf"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "[Autologin]\nUser=newuser\nSession=hyprland-uwsm\n\n[Users]\nUser=keep\n"; string(b) != want {
+		t.Errorf("autologin:\n%s", b)
+	}
+	t.Setenv("SUDO_USER", "root")
+	tarball = mkTar(t, map[string]string{"etc/sddm.conf.d/50-autologin.conf": "[Autologin]\nUser=x\n"})
+	if err := apply(context.Background(), []string{"--etc", "sddm.conf.d/50-autologin.conf"}, tarball, &log); err != nil {
+		t.Fatal(err)
+	}
+	if b2, _ := os.ReadFile(filepath.Join(root, "etc/sddm.conf.d/50-autologin.conf")); string(b2) != string(b) {
+		t.Error("root nevére nem szabad autologint írni")
 	}
 }

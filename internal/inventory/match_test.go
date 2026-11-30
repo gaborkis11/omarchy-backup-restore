@@ -26,12 +26,12 @@ func TestMatcher(t *testing.T) {
 }
 
 func TestEtcDenied(t *testing.T) {
-	for _, p := range []string{"fstab", "fstab.20261114.back", "ssh/ssh_host_rsa_key", "pacman.d/hooks/x", "sudoers.d/a", "foo.pacnew", "profile.d/omarchy.sh"} {
+	for _, p := range []string{"fstab", "fstab.20261114.back", "ssh/ssh_host_rsa_key", "pacman.d/hooks/x", "sudoers.d/a", "foo.pacnew", "profile.d/omarchy.sh", "ufw/user.rules"} {
 		if !EtcDenied(p) {
 			t.Errorf("nem tiltott: %s", p)
 		}
 	}
-	for _, p := range []string{"docker/daemon.json", "hosts", "cron.d/x", "fstabx"} {
+	for _, p := range []string{"docker/daemon.json", "hosts", "cron.d/x", "fstabx", "sddm.conf.d/50-autologin.conf"} {
 		if EtcDenied(p) {
 			t.Errorf("tiltott, pedig nem kéne: %s", p)
 		}

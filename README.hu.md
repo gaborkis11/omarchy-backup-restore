@@ -100,7 +100,7 @@ Ha a gépen még nincs fent a program, előbb csináld meg a [0. részt](#0-rés
    - vagy **Konzisztens mentés pillanatképből** (futó programok mellett is ép lesz, a gép jelszavát kéri);
    - vagy **Folytatás így is**.
 
-8. **A gép jelszava (sudo):** ha rendszerszintű dolgot is mentesz (wifi, Bluetooth), a terminál
+8. **A gép jelszava (sudo):** ha rendszerszintű dolgot is mentesz (wifi, Bluetooth, módosított `/etc` fájlok, pl. az SDDM automatikus bejelentkezés), a terminál
    kéri a **saját bejelentkezési jelszavadat**. Írd be, és nyomj Entert. Gépelés közben nem
    látszik semmi, ez így normális.
    Ha nem akarod megadni, nyomj `Ctrl + C`-t: akkor csak ezek a rendszerszintű tételek maradnak ki.
@@ -185,6 +185,9 @@ Ezután minden ugyanúgy néz ki és működik, mint a régi gépen. A program i
 | Kézzel letöltött programok (`~/Applications`, `~/.local/bin`) | A mentésből. |
 | Webappok, téma, kapcsolók | Az Omarchy saját parancsaival hozza létre újra. |
 | Beállítások (Hyprland, a szélre húzás, dock), kulcsok, fájlok | A mentésből. |
+| Saját háttérszolgáltatások (`~/.config/systemd/user`), linger, crontab | A fájlok a mentésből; a végén bekapcsolja őket (a crontabhoz csak a hiányzó sorokat adja hozzá). |
+| Tűzfalszabályok (ufw), módosított `/etc` fájlok (pl. automatikus bejelentkezés) | A szabályokat `ufw` paranccsal veszi fel újra; az `/etc` fájlokat csak akkor, ha kiválasztod. |
+| Ami nincs a mentésben (pl. Docker-konténerek), belépések | A végén egy teendőlista mondja meg, mit kell kézzel megcsinálni. A saját emlékeztetőidet a `~/.config/obr/config.toml` `restore_notes` sorába írhatod. |
 
 ---
 

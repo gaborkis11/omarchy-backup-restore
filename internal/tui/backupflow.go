@@ -302,6 +302,7 @@ func (s *backupRun) Init(a *App) tea.Cmd {
 	go func() {
 		res, err := backup.Run(a.ctx, a.d.Env, s.inv, s.loc, backup.Options{
 			Consistent: s.consistent, DestName: s.d.Name, Retention: retention(a.d.Config.Retention),
+			Notes: a.d.Config.RestoreNotes,
 		}, func(e backup.Event) { s.ch <- bEvent{e} })
 		s.ch <- bDone{res, err}
 	}()

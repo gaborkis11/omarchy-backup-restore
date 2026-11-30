@@ -50,7 +50,7 @@ Omarchy configs you changed are **merged** with the defaults of the newer Omarch
   - Programs & git projects
   - App settings & data
   - Keys & logins
-  - System: services, groups, keyboard, Wi-Fi, Bluetooth, printers
+  - System: services (also your own user units and drop-ins, enabled after the files are back), linger, crontab, firewall rules (ufw), groups, keyboard, Wi-Fi, Bluetooth, printers, changed `/etc` files (e.g. SDDM autologin)
   - Personal files
   - AI models
   - Other: data of programs `obr` does not know, so nothing gets lost silently
@@ -131,7 +131,7 @@ The first start asks for the language. You can change it later in **Settings**.
    - close it and choose **check again**;
    - choose **Consistent backup from a snapshot** (a btrfs snapshot; needs your password);
    - or continue anyway.
-7. **Administrator password (sudo):** only asked if you back up system items (Wi-Fi, Bluetooth). Type your login password in the terminal; nothing appears while typing. Press `Ctrl+C` to skip, and the system items are simply left out.
+7. **Administrator password (sudo):** only asked if you back up system items (Wi-Fi, Bluetooth, changed `/etc` files). Type your login password in the terminal; nothing appears while typing. Press `Ctrl+C` to skip, and the system items are simply left out.
 8. **Backup password:**
    - **The first time**, invent a new password (at least 8 characters) and type it twice. Keep **Recovery key: yes**.
    - Write down or photograph the **recovery key** shown next. It opens the backup if you forget the password, and it is never shown again.
@@ -249,6 +249,9 @@ The backup runs in the background and you get a notification at the end. Missed 
 | Downloaded programs (`~/Applications`, `~/.local/bin`, AppImages) | From the backup. |
 | Omarchy web apps, theme, font, toggles | Re-created with Omarchy's own commands. |
 | Omarchy / Hyprland configs | From the backup, three-way merged with the new defaults. |
+| Own user services (`~/.config/systemd/user`), linger, crontab | Files from the backup; enabled at the very end (only missing crontab lines are added). |
+| Firewall rules (ufw), changed `/etc` files (e.g. autologin) | Rules are re-added with `ufw`; `/etc` files only if you select them. |
+| Things not in the backup (e.g. Docker containers), logins | A checklist at the end lists what to do by hand. Add your own reminders as `restore_notes` in `~/.config/obr/config.toml`. |
 | App settings & data (Chrome profile, Spotify, Obsidian, Zed…) | From the backup, without caches. |
 | Keyring, SSH, GitHub login, API keys | From the backup (encrypted). |
 | Services, groups, keyboard, time zone, Wi-Fi, Bluetooth, printers | Re-applied (some items only on the same hardware). |

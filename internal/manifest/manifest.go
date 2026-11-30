@@ -40,6 +40,10 @@ type Manifest struct {
 
 	Warnings []string `json:"warnings,omitempty"`
 	Stats    Stats    `json:"stats"`
+
+	// Notes are the user's own restore reminders (config: restore_notes),
+	// shown in the manual checklist at the end of a restore.
+	Notes []string `json:"notes,omitempty"`
 }
 
 // Source describes the machine the backup was made on.
@@ -140,6 +144,18 @@ type System struct {
 	Printers    []string   `json:"printers,omitempty"`
 	EtcFiles    []string   `json:"etc_files,omitempty"` // extra /etc files chosen by the user
 	Collected   bool       `json:"collected"`           // system.tar present in meta
+
+	// UserUnitFiles are home-relative unit files and drop-ins the user wrote
+	// in ~/.config/systemd/user (restored as files, then enabled).
+	UserUnitFiles []string `json:"user_unit_files,omitempty"`
+	// Linger: user services start at boot, without a login (loginctl enable-linger).
+	Linger bool `json:"linger,omitempty"`
+	// Crontab holds the user's crontab entries (no comments).
+	Crontab []string `json:"crontab,omitempty"`
+	// UFW holds the firewall rules added on top of the defaults.
+	UFW []sys.UFWRule `json:"ufw,omitempty"`
+	// DockerContainers are named only (not backed up) for the manual checklist.
+	DockerContainers []string `json:"docker_containers,omitempty"`
 }
 
 // BTDevice is a paired Bluetooth device.

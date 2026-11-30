@@ -162,6 +162,18 @@ func (f *fx) setup() (homeA, homeB string) {
 	w("Applications/proj/main.go", "package main\n")
 	w("Applications/proj/venv/lib/huge.so", "venv")
 	_ = os.MkdirAll(filepath.Join(homeA, ".config/systemd/user"), 0o755)
+	// own user unit + drop-in + enabled link, obr's own timer (must stay out)
+	w(".config/systemd/user/my-host.service", "[Service]\nExecStart=%h/.local/bin/my-host\n[Install]\nWantedBy=default.target\n")
+	w(".config/systemd/user/app-demo.service.d/restart.conf", "[Service]\nRestart=always\n")
+	w(".config/systemd/user/obr-backup.timer", "[Timer]\nOnCalendar=daily\n")
+	_ = os.MkdirAll(filepath.Join(homeA, ".config/systemd/user/default.target.wants"), 0o755)
+	_ = os.Symlink(filepath.Join(homeA, ".config/systemd/user/my-host.service"), filepath.Join(homeA, ".config/systemd/user/default.target.wants/my-host.service"))
+	write(t, f.p("var/lib/systemd/linger/olduser"), "")
+	write(t, f.p("etc/ufw/user.rules"), "*filter\n### tuple ### allow udp 5000 0.0.0.0/0 any 0.0.0.0/0 in_wg0 comment=64656d6f\n")
+	write(t, f.p("etc/ufw/user6.rules"), "### tuple ### allow udp 5000 ::/0 any ::/0 in_wg0 comment=64656d6f\n")
+	write(t, f.p("etc/sddm.conf.d/50-autologin.conf"), "[Autologin]\nUser=olduser\n")
+	f.fake.On("crontab -l", "# nightly\n0 3 * * * "+homeA+"/bin/job.sh\n", nil)
+	f.fake.On("docker ps", "demo-db\n", nil)
 	if out, err := exec.Command("git", "-C", filepath.Join(homeA, "Applications/proj"), "init", "-q").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
@@ -232,6 +244,21 @@ func TestRoundTrip(t *testing.T) {
 	mustItem("other:.config/unknownapp")
 	mustItem("git:Applications/proj")
 	mustItem("sys:units")
+	if uf := mustItem("sys:user-unit-files"); strings.Join(uf.Paths, ",") != ".config/systemd/user/app-demo.service.d/restart.conf,.config/systemd/user/my-host.service" {
+		t.Errorf("unitfájlok: %v", uf.Paths)
+	}
+	if uu := mustItem("sys:user-units"); !strings.Contains(uu.Label, "my-host.service") {
+		t.Errorf("felhasználói szolgáltatások: %s", uu.Label)
+	}
+	mustItem("sys:linger")
+	mustItem("sys:crontab")
+	mustItem("sys:ufw")
+	if it := mustItem("etc:sddm.conf.d/50-autologin.conf"); !it.Selected {
+		t.Error("a módosított /etc fájlnak alapból a mentésben a helye")
+	}
+	if len(inv.System.UFW) != 1 || len(inv.System.DockerContainers) != 1 {
+		t.Errorf("ufw: %+v, docker: %v", inv.System.UFW, inv.System.DockerContainers)
+	}
 	if inv.ByID("webapp:WhatsApp") != nil {
 		t.Error("a gyári WhatsApp webappot nem kellene menteni")
 	}
@@ -247,7 +274,7 @@ func TestRoundTrip(t *testing.T) {
 	}
 
 	loc := f.location(envA)
-	res, err := backup.Run(ctx, envA, inv, loc, backup.Options{DestName: "test", SkipCheck: false}, nil)
+	res, err := backup.Run(ctx, envA, inv, loc, backup.Options{DestName: "test", SkipCheck: false, Notes: []string{"Restore the demo database first."}}, nil)
 	if err != nil {
 		t.Fatalf("backup: %v", err)
 	}
@@ -271,7 +298,7 @@ func TestRoundTrip(t *testing.T) {
 	if inv2.Status["other:.config/newapp"] != "new" {
 		t.Errorf("az új mappa nincs „új\"-ként jelölve: %v", inv2.Status)
 	}
-	res2, err := backup.Run(ctx, envA, inv2, loc, backup.Options{DestName: "test", SkipCheck: true}, nil)
+	res2, err := backup.Run(ctx, envA, inv2, loc, backup.Options{DestName: "test", SkipCheck: true, Notes: []string{"Restore the demo database first."}}, nil)
 	if err != nil {
 		t.Fatalf("második backup: %v", err)
 	}
@@ -306,6 +333,11 @@ func TestRoundTrip(t *testing.T) {
 	if len(pending) != 1 || pending[0].Name != "200.sh" || !pending[0].TouchesConfig {
 		t.Errorf("függő migrációk: %+v", pending)
 	}
+	if needs := strings.Join(restore.RootNeeds(src, sel), ","); !strings.Contains(needs, "ufw") {
+		t.Errorf("sudo-igények: %s", needs)
+	}
+	// the new machine has no crontab yet
+	f.fake.On("crontab -l", "", &runner.ExitError{Code: 1})
 	conflicts := 0
 	rep, err := restore.Run(ctx, envB, src, restore.Options{
 		Selected: sel, Snapshot: true, Migrations: []string{"200.sh"},
@@ -358,6 +390,45 @@ func TestRoundTrip(t *testing.T) {
 		t.Errorf("útvonal-javítás: %q", got)
 	}
 
+	// own unit files are back, obr's own timer is not
+	if !strings.Contains(read(t, filepath.Join(homeB, ".config/systemd/user/my-host.service")), "my-host") ||
+		!exists(filepath.Join(homeB, ".config/systemd/user/app-demo.service.d/restart.conf")) {
+		t.Error("a saját unitfájlok nem álltak vissza")
+	}
+	if exists(filepath.Join(homeB, ".config/systemd/user/obr-backup.timer")) {
+		t.Error("az obr saját időzítője nem kerülhet vissza")
+	}
+	// order: files → daemon-reload → enable; crontab gets the new home
+	all := f.fake.Commands()
+	idx := func(want string) int {
+		for i, c := range all {
+			if strings.Contains(c, want) {
+				return i
+			}
+		}
+		return -1
+	}
+	reload, enable := idx("systemctl --user daemon-reload"), idx("systemctl --user enable --now my-host.service")
+	if reload < 0 || enable < reload {
+		t.Errorf("sorrend: daemon-reload %d, enable %d", reload, enable)
+	}
+	var cron string
+	for _, c := range f.fake.Calls {
+		if c.Name == "crontab" && len(c.Args) == 1 && c.Args[0] == "-" && c.Stdin != nil {
+			b, _ := io.ReadAll(c.Stdin)
+			cron = string(b)
+		}
+	}
+	if cron != "0 3 * * * "+homeB+"/bin/job.sh\n" {
+		t.Errorf("crontab: %q", cron)
+	}
+	manual := strings.Join(rep.Manual, "\n")
+	for _, want := range []string{"demo-db", "Restore the demo database first.", "crontab -l"} {
+		if !strings.Contains(manual, want) {
+			t.Errorf("a teendőlistából hiányzik: %q\n%s", want, manual)
+		}
+	}
+
 	// replayed commands
 	cmds := strings.Join(f.fake.Commands(), "\n")
 	for _, want := range []string{
@@ -369,6 +440,8 @@ func TestRoundTrip(t *testing.T) {
 		"dconf load /",
 		"sudo systemctl enable --now cronie.service",
 		"omarchy-migrate",
+		"loginctl enable-linger newuser",
+		"sudo ufw allow in on wg0 proto udp from any to any port 5000 comment demo",
 	} {
 		if !strings.Contains(cmds, want) {
 			t.Errorf("hiányzó parancs: %q", want)

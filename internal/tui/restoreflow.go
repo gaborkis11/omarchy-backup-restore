@@ -460,8 +460,11 @@ func (s *confirmWrap) Init(a *App) tea.Cmd {
 		th.mutedS.Render(i18n.T("  • Amit felülírunk, arról másolat készül: ") + filepath.Join(s.src.WorkDir, "undo")),
 		th.mutedS.Render(i18n.T("    Visszavonás: obr undo")),
 		th.mutedS.Render(i18n.T("  • A rendszergazdai jelszót a sudo kéri (nem az obr).")),
-		th.mutedS.Render(i18n.T("  • Ha a Chrome fut, előtte zárd be.")),
 	}
+	if needs := restore.RootNeeds(s.src, s.opts.Selected); len(needs) > 0 {
+		body = append(body, th.mutedS.Render(i18n.T("    A sudo ehhez kell: ")+strings.Join(needs, ", ")+"."))
+	}
+	body = append(body, th.mutedS.Render(i18n.T("  • Ha a Chrome fut, előtte zárd be.")))
 	s.m = newMessage("", body,
 		option{label: i18n.T("Indítás"), run: func() tea.Cmd {
 			return a.ensureSudo(func(ok bool) tea.Msg { return sudoResult{ok} })
