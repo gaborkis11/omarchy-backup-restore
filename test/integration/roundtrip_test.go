@@ -352,9 +352,13 @@ func TestRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	f.fake.On("pacman -Si", "Name            : zed\nVersion         : 1.1\n\n", nil)
 	cands := restore.Candidates(ctx, envB, src)
 	sel := map[string]bool{}
 	for _, c := range cands {
+		if c.ID == "pkg:zed" && (!strings.Contains(c.Reason, "1.0") || !strings.Contains(c.Reason, "1.1")) {
+			t.Errorf("verzió-tájékoztatás: %q", c.Reason)
+		}
 		if c.ID == "pkg:nvidia-container-toolkit" {
 			continue // hardware gate depends on the test machine
 		}

@@ -110,6 +110,17 @@ func short(c string) string {
 func Candidates(ctx context.Context, env *sys.Env, src *Source) []*Candidate {
 	m := src.Manifest
 	hw := sys.DetectHardware(ctx, env)
+	// versions on offer now vs. at backup time (informational: Arch only
+	// installs the current version)
+	saved := map[string]string{}
+	var repoNames []string
+	for _, p := range m.Packages {
+		saved[p.Name] = p.Version
+		if !p.Foreign && p.Class == "user" {
+			repoNames = append(repoNames, p.Name)
+		}
+	}
+	now := sys.RepoVersions(ctx, env, repoNames)
 	var out []*Candidate
 	for _, it := range m.Items {
 		if !it.Selected {
@@ -151,6 +162,9 @@ func Candidates(ctx context.Context, env *sys.Env, src *Source) []*Candidate {
 		switch {
 		case it.Kind == inventory.KindPackage:
 			for _, p := range it.Packages {
+				if v, ok := now[p]; ok && saved[p] != "" && v != saved[p] {
+					c.Reason = strings.TrimSpace(c.Reason + " " + fmt.Sprintf(i18n.T("Mentéskor %s, most %s települ."), saved[p], v))
+				}
 				if sys.Installed(ctx, env, p) {
 					c.Installed = true
 					c.Reason = strings.TrimSpace(c.Reason + i18n.T(" Már telepítve."))

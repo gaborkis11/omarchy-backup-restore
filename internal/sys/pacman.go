@@ -265,3 +265,29 @@ func AURAvailable(ctx context.Context, e *Env, name string) bool {
 	out, err := e.Out(ctx, "yay", "-Si", "--aur", name)
 	return err == nil && strings.Contains(out, name)
 }
+
+// RepoVersions returns the versions the sync repositories offer now (one
+// pacman call; unknown names are simply missing from the map).
+func RepoVersions(ctx context.Context, e *Env, names []string) map[string]string {
+	out := map[string]string{}
+	if len(names) == 0 {
+		return out
+	}
+	res, _ := e.Run(ctx, "pacman", append([]string{"-Si"}, names...)...)
+	name := ""
+	for _, l := range strings.Split(string(res.Stdout), "\n") {
+		k, v, ok := strings.Cut(l, ":")
+		if !ok {
+			continue
+		}
+		switch strings.TrimSpace(k) {
+		case "Name":
+			name = strings.TrimSpace(v)
+		case "Version":
+			if name != "" {
+				out[name] = strings.TrimSpace(v)
+			}
+		}
+	}
+	return out
+}

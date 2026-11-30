@@ -793,4 +793,5 @@ var en = map[string]string{
 	"A Hugging Face modell már nincs meg: %s.":                                                                                                        "The Hugging Face model is gone: %s.",
 	"A leltár ellenőrzése: letölthető-e még minden…":                                                                                                  "Checking the inventory: can everything still be downloaded…",
 	"ne ellenőrizze, hogy a csak névvel mentett tételek letölthetők-e":                                                                                "do not check that items saved by name can still be downloaded",
+	"Mentéskor %s, most %s települ.":                                                                                                                  "At backup time %s, now %s is installed.",
 }
