@@ -55,6 +55,7 @@ type Options struct {
 	Snapshot     bool            // omarchy-snapshot create first
 	Migrations   []string        // migration file names to run
 	Recipes      map[string]bool // git item id -> run its install recipe
+	GitSaved     map[string]bool // git item id -> check out the backed-up commit, not the newest
 	Resolver     Resolver
 	HelperPath   string
 	// Interactive runs a command attached to the terminal (TUI: tea.ExecProcess).
@@ -571,7 +572,13 @@ func (r *runCtx) git() error {
 		dst := r.env.Abs(g.Path)
 		if sys.IsDir(filepath.Join(dst, ".git")) {
 			if remote, _ := r.env.Out(r.ctx, "git", "-C", dst, "remote", "get-url", "origin"); remote == g.Remote {
-				if _, err := r.run("git", "-C", dst, "pull", "--ff-only"); err != nil {
+				if r.o.GitSaved[g.ItemID] {
+					if dirty, _ := r.env.Out(r.ctx, "git", "-C", dst, "status", "--porcelain", "--untracked-files=no"); dirty != "" {
+						r.warn(i18n.T("%s: helyi változások vannak, a mentett verzióra nem állunk vissza."), g.Path)
+					} else {
+						r.checkoutSaved(dst, g)
+					}
+				} else if _, err := r.run("git", "-C", dst, "pull", "--ff-only"); err != nil {
 					r.warn(i18n.T("%s frissítése (git pull) nem sikerült: %v"), g.Path, err)
 				}
 				continue
@@ -597,8 +604,27 @@ func (r *runCtx) git() error {
 		}
 		r.j.Created = append(r.j.Created, g.Path)
 		r.info(i18n.T("Git-projekt letöltve: %s"), g.Path)
+		if r.o.GitSaved[g.ItemID] {
+			r.checkoutSaved(dst, g)
+		}
 	}
 	return nil
+}
+
+// checkoutSaved moves the project's branch to the backed-up commit.
+func (r *runCtx) checkoutSaved(dst string, g manifest.GitProject) {
+	if g.Commit == "" {
+		return
+	}
+	if _, err := r.run("git", "-C", dst, "reset", "--hard", g.Commit); err != nil {
+		// not in the clone yet (e.g. a shallow or rewritten history)
+		_, _ = r.run("git", "-C", dst, "fetch", "origin", g.Commit)
+		if _, err := r.run("git", "-C", dst, "reset", "--hard", g.Commit); err != nil {
+			r.warn(i18n.T("%s: a mentett verzió (%s) már nincs meg a távoli tárolóban, a legújabb maradt."), g.Path, short(g.Commit))
+			return
+		}
+	}
+	r.info(i18n.T("%s: a mentett verzió (%s) került fel."), g.Path, short(g.Commit))
 }
 
 // files restores everything that is plain file data (apps, secrets, webapps,

@@ -31,6 +31,7 @@ func cmdRestore(ctx context.Context, args []string) error {
 	noSnap := fs.Bool("no-snapshot", false, i18n.T("ne készítsen rendszer-pillanatképet"))
 	migr := fs.String("migrations", "config", i18n.T("config (a beállításokat érintők) | all | none"))
 	recipes := fs.Bool("recipes", false, i18n.T("a git-projektek telepítőinek (pl. install.sh) futtatása"))
+	gitVersion := fs.String("git-version", "latest", i18n.T("git-projektek: latest (a legújabb) | saved (a mentéskori verzió)"))
 	list := fs.Bool("list", false, i18n.T("csak kiírja, mi állítható vissza"))
 	dry := fs.Bool("dry-run", false, i18n.T("próbafutás: nem változtat semmit"))
 	home := fs.String("home", "", i18n.T("visszaállítás más home mappába (teszteléshez)"))
@@ -111,6 +112,14 @@ func cmdRestore(ctx context.Context, args []string) error {
 			migrations = append(migrations, m.Name)
 		}
 	}
+	gitSaved := map[string]bool{}
+	if *gitVersion == "saved" {
+		for _, c := range cands {
+			if c.Newer {
+				gitSaved[c.ID] = true
+			}
+		}
+	}
 	rec := map[string]bool{}
 	if *recipes {
 		for _, g := range src.Manifest.GitProjects {
@@ -126,7 +135,7 @@ func cmdRestore(ctx context.Context, args []string) error {
 	}
 	opts := restore.Options{
 		Selected: selected, UpdateSystem: !*noUpdate, Snapshot: !*noSnap, Migrations: migrations,
-		Recipes: rec, DryRun: *dry,
+		Recipes: rec, GitSaved: gitSaved, DryRun: *dry,
 		Resolver: func(c restore.Conflict) restore.Resolution {
 			fmt.Fprintf(os.Stderr, i18n.T("\nÜtközés: ~/%s – %s\n"), c.Path, c.Reason)
 			return res

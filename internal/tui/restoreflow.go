@@ -404,7 +404,26 @@ func newRestoreSelect(src *restore.Source, cands []*restore.Candidate, opts rest
 func (s *restoreSelect) Init(a *App) tea.Cmd { return nil }
 func (s *restoreSelect) Title() string       { return i18n.T("Visszaállítás – mit kérsz vissza?") }
 func (s *restoreSelect) Help() string {
-	return i18n.T("Space kijelöl  •  Enter/→ kinyit  •  a mind  •  d részletek  •  n tovább  •  Esc vissza")
+	h := i18n.T("Space kijelöl  •  Enter/→ kinyit  •  a mind  •  d részletek  •  n tovább  •  Esc vissza")
+	if c := s.newerAt(); c != nil {
+		h = i18n.T("v legújabb / mentett verzió  •  ") + h
+	}
+	return h
+}
+
+// newerAt is the candidate under the cursor when it is a git project with a
+// newer remote version.
+func (s *restoreSelect) newerAt() *restore.Candidate {
+	it := s.tree.current().item
+	if it == nil {
+		return nil
+	}
+	for _, c := range s.cands {
+		if c.ID == it.id && c.Newer {
+			return c
+		}
+	}
+	return nil
 }
 
 func (s *restoreSelect) Update(a *App, msg tea.Msg) tea.Cmd {
@@ -412,6 +431,21 @@ func (s *restoreSelect) Update(a *App, msg tea.Msg) tea.Cmd {
 		switch k.String() {
 		case "esc", "q":
 			return pop()
+		case "v":
+			if c := s.newerAt(); c != nil {
+				if s.opts.GitSaved == nil {
+					s.opts.GitSaved = map[string]bool{}
+				}
+				saved := !s.opts.GitSaved[c.ID]
+				s.opts.GitSaved[c.ID] = saved
+				it := s.tree.current().item
+				if saved {
+					it.reason = fmt.Sprintf(i18n.T("A mentett verzió kerül fel (%s)."), c.SavedCommit[:min(7, len(c.SavedCommit))])
+				} else {
+					it.reason = c.Reason
+				}
+				return nil
+			}
 		case "n", "ctrl+n", "f":
 			sel := map[string]bool{}
 			for _, c := range s.cands {

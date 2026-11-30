@@ -14,6 +14,7 @@ import (
 	"github.com/gaborkis11/omarchy-backup-restore/internal/engine"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/inventory"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/manifest"
+	"github.com/gaborkis11/omarchy-backup-restore/internal/runner"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/sys"
 
 	"github.com/gaborkis11/omarchy-backup-restore/internal/i18n"
@@ -91,6 +92,38 @@ type Candidate struct {
 	Available bool
 	Reason    string // why not available / extra info
 	Installed bool   // packages: already installed
+	// Newer: a git project whose remote branch moved on since the backup.
+	// The restore takes the newest version unless Options.GitSaved asks for
+	// the backed-up commit.
+	Newer        bool
+	SavedCommit  string
+	RemoteCommit string
+}
+
+// remoteHead returns the commit of a branch on the remote ("" if unknown).
+// It never prompts for credentials and gives up after a few seconds.
+func remoteHead(ctx context.Context, env *sys.Env, remote, branch string) string {
+	if remote == "" || branch == "" || branch == "HEAD" {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	res, err := env.Runner.Run(ctx, runner.Cmd{Name: "git", Args: []string{"ls-remote", remote, "refs/heads/" + branch},
+		Env: []string{"GIT_TERMINAL_PROMPT=0", "GIT_SSH_COMMAND=ssh -o BatchMode=yes"}})
+	if err != nil {
+		return ""
+	}
+	if f := strings.Fields(string(res.Stdout)); len(f) > 0 {
+		return f[0]
+	}
+	return ""
+}
+
+func short(c string) string {
+	if len(c) > 7 {
+		return c[:7]
+	}
+	return c
 }
 
 // Candidates lists what the backup offers and what is possible here.
@@ -111,6 +144,17 @@ func Candidates(ctx context.Context, env *sys.Env, src *Source) []*Candidate {
 			} else {
 				c.Available = false
 				c.Reason = fmt.Sprintf(i18n.T("Más hardver: csak %s gépen állítható vissza."), inventory.HardwareName(it.Hardware))
+			}
+		}
+		if it.Kind == inventory.KindGit {
+			for _, g := range m.GitProjects {
+				if g.ItemID != it.ID || g.Full || g.Commit == "" {
+					continue
+				}
+				if head := remoteHead(ctx, env, g.Remote, g.Branch); head != "" && head != g.Commit {
+					c.Newer, c.SavedCommit, c.RemoteCommit = true, g.Commit, head
+					c.Reason = strings.TrimSpace(c.Reason + " " + fmt.Sprintf(i18n.T("Azóta újabb verzió van a távoli tárolóban (mentett: %s, legújabb: %s). Alapból a legújabb kerül fel."), short(g.Commit), short(head)))
+				}
 			}
 		}
 		switch {

@@ -801,7 +801,17 @@ func (s *Scanner) scanGit(ctx context.Context) {
 				pushed = true
 			}
 		}
-		g.Clean = g.Remote != "" && dirty == "" && pushed
+		// commits on other local branches, or stashed work, exist only here
+		otherLocal, stash := false, false
+		if g.Remote != "" {
+			if n, err := e.Out(ctx, "git", "-C", repo, "rev-list", "--count", "--branches", "--not", "--remotes"); err == nil && n != "" && n != "0" {
+				otherLocal = true
+			}
+			if st, err := e.Out(ctx, "git", "-C", repo, "stash", "list"); err == nil && st != "" {
+				stash = true
+			}
+		}
+		g.Clean = g.Remote != "" && dirty == "" && pushed && !otherLocal && !stash
 		heavy := append([]string{}, heavyProjectDirs...)
 		heavy = append(heavy, rule.Exclude...)
 		var excl []string
@@ -828,6 +838,10 @@ func (s *Scanner) scanGit(ctx context.Context) {
 				reason = i18n.T("nem mentett (commitolatlan) változásai vannak")
 			} else if g.Remote != "" && !pushed {
 				reason = i18n.T("a legutóbbi commit nincs feltöltve")
+			} else if otherLocal {
+				reason = i18n.T("egy másik helyi ágon fel nem töltött commitok vannak")
+			} else if stash {
+				reason = i18n.T("félretett (git stash) változásai vannak")
 			}
 			it.Label = fmt.Sprintf(i18n.T("Git-projekt: %s (teljes mentés)"), rel)
 			it.Detail = i18n.T("Teljes mentés, mert ") + reason + i18n.T(". A nehéz, újragenerálható mappák (venv, node_modules, dist…) kimaradnak.")

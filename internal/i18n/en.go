@@ -763,4 +763,13 @@ var en = map[string]string{
 	"\nFigyelmeztetések:\n":                                                                                                                           "\nWarnings:\n",
 	"  Nincs a mentésben (a legnagyobbak):":                                                                                                           "  Not in the backup (largest first):",
 	"    Teljes lista: ":                                                                                                                              "    Full list: ",
+	"git-projektek: latest (a legújabb) | saved (a mentéskori verzió)":                                                                                "git projects: latest (the newest) | saved (the version at backup time)",
+	"egy másik helyi ágon fel nem töltött commitok vannak":                                                                                            "another local branch has commits that are not pushed",
+	"félretett (git stash) változásai vannak":                                                                                                         "it has stashed changes (git stash)",
+	"%s: helyi változások vannak, a mentett verzióra nem állunk vissza.":                                                                              "%s: there are local changes; not switching to the saved version.",
+	"%s: a mentett verzió (%s) már nincs meg a távoli tárolóban, a legújabb maradt.":                                                                  "%s: the saved version (%s) is no longer on the remote; the newest one stays.",
+	"%s: a mentett verzió (%s) került fel.":                                                                                                           "%s: the saved version (%s) is installed.",
+	"Azóta újabb verzió van a távoli tárolóban (mentett: %s, legújabb: %s). Alapból a legújabb kerül fel.":                                            "A newer version is on the remote since the backup (saved: %s, newest: %s). The newest is installed by default.",
+	"v legújabb / mentett verzió  •  ":                                                                                                                "v newest / saved version  •  ",
+	"A mentett verzió kerül fel (%s).":                                                                                                                "The saved version will be installed (%s).",
 }

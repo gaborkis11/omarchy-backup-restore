@@ -569,3 +569,79 @@ func TestPendingLargeAndUnknown(t *testing.T) {
 		t.Error("a korábbi döntés (mentsd) nem maradt meg")
 	}
 }
+
+func TestGitVersionChoice(t *testing.T) {
+	f := newFx(t)
+	homeA, homeB := f.setup()
+	ctx := context.Background()
+	gitc := func(dir string, args ...string) {
+		t.Helper()
+		full := append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "init.defaultBranch=main", "-C", dir}, args...)
+		if out, err := exec.Command("git", full...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	bare := f.p("remote/proj.git")
+	_ = os.MkdirAll(bare, 0o755)
+	gitc(bare, "init", "-q", "--bare")
+	proj := filepath.Join(homeA, "Applications/remoteproj")
+	_ = os.MkdirAll(filepath.Dir(proj), 0o755)
+	gitc(filepath.Dir(proj), "clone", "-q", bare, proj)
+	write(t, filepath.Join(proj, "app.txt"), "v1\n")
+	gitc(proj, "add", ".")
+	gitc(proj, "commit", "-q", "-m", "v1")
+	gitc(proj, "push", "-q", "origin", "HEAD:main")
+
+	cat, _ := catalog.Load()
+	envA := f.env(homeA)
+	inv, err := (&inventory.Scanner{Env: envA, Catalog: cat}).Scan(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if it := inv.ByID("git:Applications/remoteproj"); it == nil || !strings.Contains(it.Label, bare) {
+		t.Fatalf("tiszta git-projekt: %+v", it)
+	}
+	loc := f.location(envA)
+	if _, err := backup.Run(ctx, envA, inv, loc, backup.Options{DestName: "test", SkipCheck: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	// the project moves on after the backup
+	other := f.p("other-clone")
+	gitc(f.root, "clone", "-q", bare, other)
+	write(t, filepath.Join(other, "app.txt"), "v2\n")
+	gitc(other, "commit", "-q", "-am", "v2")
+	gitc(other, "push", "-q", "origin", "HEAD:main")
+
+	envB := f.env(homeB)
+	locB := f.location(envB)
+	backups, _ := restore.ListBackups(ctx, locB)
+	src, err := restore.Load(ctx, envB, locB, backups[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cand *restore.Candidate
+	for _, c := range restore.Candidates(ctx, envB, src) {
+		if c.ID == "git:Applications/remoteproj" {
+			cand = c
+		}
+	}
+	if cand == nil || !cand.Newer || !strings.Contains(cand.Reason, "v") {
+		t.Fatalf("újabb verzió jelzése: %+v", cand)
+	}
+	if _, err := restore.Run(ctx, envB, src, restore.Options{
+		Selected: map[string]bool{cand.ID: true}, GitSaved: map[string]bool{cand.ID: true},
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(homeB, "Applications/remoteproj/app.txt")); got != "v1\n" {
+		t.Errorf("a mentett verziónak kellett volna visszajönnie: %q", got)
+	}
+
+	// a stash makes the project "full backup": it exists only here
+	write(t, filepath.Join(proj, "app.txt"), "wip\n")
+	gitc(proj, "stash", "-q")
+	inv, _ = (&inventory.Scanner{Env: envA, Catalog: cat}).Scan(ctx)
+	if it := inv.ByID("git:Applications/remoteproj"); it == nil || !strings.Contains(it.Detail, "stash") {
+		t.Errorf("stash esetén teljes mentés kell: %+v", it)
+	}
+}
