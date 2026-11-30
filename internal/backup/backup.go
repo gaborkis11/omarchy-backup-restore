@@ -240,6 +240,11 @@ func Run(ctx context.Context, env *sys.Env, inv *inventory.Inventory, loc *engin
 		}
 	}
 	m.Packages = inv.Packages
+	for _, rb := range inv.Releases {
+		if sel[rb.ItemID] {
+			m.Releases = append(m.Releases, rb)
+		}
+	}
 	for _, tp := range inv.Tools {
 		if sel["tools:"+tp.Manager] {
 			m.ToolPackages = append(m.ToolPackages, tp)

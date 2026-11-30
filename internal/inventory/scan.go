@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/gaborkis11/omarchy-backup-restore/internal/catalog"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/manifest"
+	"github.com/gaborkis11/omarchy-backup-restore/internal/runner"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/sys"
 
 	"github.com/gaborkis11/omarchy-backup-restore/internal/i18n"
@@ -97,6 +99,7 @@ func (s *Scanner) Scan(ctx context.Context) (*Inventory, error) {
 	}
 
 	s.scanCatalog()
+	s.scanReleases(ctx)
 	s.scanModels()
 	s.scanReplay(ctx)
 	s.scanSeeds()
@@ -1166,5 +1169,39 @@ func (s *Scanner) scanTools(ctx context.Context) {
 			Label:    sys.ToolManagerName(m) + ": " + strings.Join(names, ", "),
 			Detail:   fmt.Sprintf(i18n.T("Csak a nevük kerül a mentésbe; visszaállításkor a(z) %s telepíti őket újra (legfrissebb verzió)."), sys.ToolManagerName(m)),
 			Selected: true})
+	}
+}
+
+// scanReleases finds catalog [[release]] programs. Selected, the program is
+// left out of the file backup and downloaded again on restore.
+func (s *Scanner) scanReleases(ctx context.Context) {
+	for _, ra := range s.Catalog.Releases {
+		rel := s.Env.Rel(s.Env.Abs(ra.Path))
+		abs := s.Env.Abs(rel)
+		if st, err := os.Stat(abs); err != nil || !st.Mode().IsRegular() {
+			continue
+		}
+		args := ra.VersionArgs
+		if len(args) == 0 {
+			args = []string{"--version"}
+		}
+		vctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		out, _ := s.Env.Runner.Run(vctx, runner.Cmd{Name: abs, Args: args})
+		cancel()
+		ver := strings.TrimPrefix(sys.VersionRe.FindString(string(out.Stdout)+" "+string(out.Stderr)), "v")
+		bin := ra.Binary
+		if bin == "" {
+			bin = filepath.Base(rel)
+		}
+		id := "release:" + ra.ID
+		s.inv.Releases = append(s.inv.Releases, manifest.ReleaseBinary{ItemID: id, Path: rel, Repo: ra.Repo, Asset: ra.Asset, Binary: bin, Version: ver})
+		label := ra.Label
+		if label == "" {
+			label = filepath.Base(rel)
+		}
+		s.inv.Items = append(s.inv.Items, &Item{ID: id, Category: "packages", Kind: KindRelease,
+			Label:    fmt.Sprintf(i18n.T("%s (GitHub-kiadás %s, %s)"), label, ra.Repo, ver),
+			Detail:   i18n.T("Csak a neve és a verziója kerül a mentésbe; visszaállításkor a GitHubról töltjük le újra."),
+			Excludes: []string{abs}, Selected: true})
 	}
 }

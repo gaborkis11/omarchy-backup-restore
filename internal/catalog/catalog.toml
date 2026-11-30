@@ -18,6 +18,13 @@
 #   default_on    – alapból pipálva (alapértelmezés: true)
 #   hardware      – csak egyező hardveren állítható vissza (nvidia|amd|intel|same-board)
 #   post_restore  – visszaállítás utáni parancsok (felhasználóként)
+#
+# [[release]] – GitHubról letöltött program (pl. ~/.local/bin alatt): csak a
+# neve és a verziója kerül a mentésbe, visszaállításkor újra letöltjük
+# (a legfrissebbet, vagy kérésre a mentéskorit).
+#   id, label, path (~/.local/bin/x), repo (owner/name),
+#   asset (reguláris kifejezés a kiadás fájlnevére), binary (a program neve
+#   az archívumban; alap: a path vége), version_args (alap: ["--version"])
 #   note          – rövid magyarázat
 
 # ───────────────────────── Omarchy és asztal ─────────────────────────

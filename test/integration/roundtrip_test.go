@@ -4,10 +4,15 @@
 package integration
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
+	"fmt"
 	"io"
 	"log"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -633,7 +638,7 @@ func TestGitVersionChoice(t *testing.T) {
 		t.Fatalf("újabb verzió jelzése: %+v", cand)
 	}
 	if _, err := restore.Run(ctx, envB, src, restore.Options{
-		Selected: map[string]bool{cand.ID: true}, GitSaved: map[string]bool{cand.ID: true},
+		Selected: map[string]bool{cand.ID: true}, SavedVersion: map[string]bool{cand.ID: true},
 	}, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -647,5 +652,92 @@ func TestGitVersionChoice(t *testing.T) {
 	inv, _ = (&inventory.Scanner{Env: envA, Catalog: cat}).Scan(ctx)
 	if it := inv.ByID("git:Applications/remoteproj"); it == nil || !strings.Contains(it.Detail, "stash") {
 		t.Errorf("stash esetén teljes mentés kell: %+v", it)
+	}
+}
+
+func tgz(t *testing.T, name, body string) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(zw)
+	_ = tw.WriteHeader(&tar.Header{Name: "pkg/" + name, Mode: 0o755, Size: int64(len(body)), Typeflag: tar.TypeReg})
+	_, _ = tw.Write([]byte(body))
+	_ = tw.Close()
+	_ = zw.Close()
+	return buf.Bytes()
+}
+
+func TestReleaseBinaries(t *testing.T) {
+	f := newFx(t)
+	homeA, homeB := f.setup()
+	ctx := context.Background()
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rel := func(tag, file string) {
+			fmt.Fprintf(w, `{"tag_name":%q,"assets":[{"name":"demo-tool-linux-x86_64.tar.gz","browser_download_url":%q}]}`, tag, srv.URL+"/dl/"+file)
+		}
+		switch r.URL.Path {
+		case "/repos/demo/tool/releases/latest":
+			rel("v1.1.0", "new.tgz")
+		case "/repos/demo/tool/releases/tags/v1.0.0":
+			rel("v1.0.0", "old.tgz")
+		case "/dl/new.tgz":
+			_, _ = w.Write(tgz(t, "demo-tool", "new\n"))
+		case "/dl/old.tgz":
+			_, _ = w.Write(tgz(t, "demo-tool", "old\n"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	t.Setenv("OBR_GITHUB_API", srv.URL)
+
+	bin := filepath.Join(homeA, ".local/bin/demo-tool")
+	write(t, bin, "old\n")
+	f.fake.On(bin+" --version", "demo-tool 1.0.0\n", nil)
+	cat, _ := catalog.Load()
+	cat.Releases = append(cat.Releases, catalog.ReleaseApp{ID: "demo-tool", Path: "~/.local/bin/demo-tool", Repo: "demo/tool", Asset: `linux-x86_64\.tar\.gz$`})
+	envA := f.env(homeA)
+	inv, err := (&inventory.Scanner{Env: envA, Catalog: cat}).Scan(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	it := inv.ByID("release:demo-tool")
+	if it == nil || !strings.Contains(it.Label, "1.0.0") {
+		t.Fatalf("GitHub-kiadás tétel: %+v", it)
+	}
+	if _, excl := backup.Plan(envA, inv); !strings.Contains(strings.Join(excl, "\n"), bin) {
+		t.Error("a letölthető program nem kerülhet a fájlmentésbe")
+	}
+	loc := f.location(envA)
+	if _, err := backup.Run(ctx, envA, inv, loc, backup.Options{DestName: "test", SkipCheck: true}, nil); err != nil {
+		t.Fatal(err)
+	}
+	envB := f.env(homeB)
+	locB := f.location(envB)
+	backups, _ := restore.ListBackups(ctx, locB)
+	src, err := restore.Load(ctx, envB, locB, backups[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cand *restore.Candidate
+	for _, c := range restore.Candidates(ctx, envB, src) {
+		if c.ID == "release:demo-tool" {
+			cand = c
+		}
+	}
+	if cand == nil || !cand.Newer || cand.RemoteCommit != "v1.1.0" {
+		t.Fatalf("újabb kiadás jelzése: %+v", cand)
+	}
+	sel := map[string]bool{cand.ID: true}
+	if _, err := restore.Run(ctx, envB, src, restore.Options{Selected: sel, SavedVersion: sel}, nil); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(homeB, ".local/bin/demo-tool")
+	if got := read(t, dst); got != "old\n" {
+		t.Errorf("a mentett kiadás kellett volna: %q", got)
+	}
+	if st, _ := os.Stat(dst); st == nil || st.Mode().Perm()&0o100 == 0 {
+		t.Error("a letöltött program nem futtatható")
 	}
 }

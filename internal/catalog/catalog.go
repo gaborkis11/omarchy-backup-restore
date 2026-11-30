@@ -88,6 +88,19 @@ type Catalog struct {
 	Apps        []App        `toml:"app"`
 	GitProjects []GitProject `toml:"gitproject"`
 	Skips       []Skip       `toml:"skip"`
+	Releases    []ReleaseApp `toml:"release"`
+}
+
+// ReleaseApp is a program downloaded from GitHub releases: only its name and
+// version are backed up, a restore downloads it again.
+type ReleaseApp struct {
+	ID          string   `toml:"id"`
+	Label       string   `toml:"label"`
+	Path        string   `toml:"path"`         // ~/.local/bin/<name>
+	Repo        string   `toml:"repo"`         // owner/name
+	Asset       string   `toml:"asset"`        // regexp for the release file (Linux x86_64)
+	Binary      string   `toml:"binary"`       // program name inside an archive (default: base of path)
+	VersionArgs []string `toml:"version_args"` // default ["--version"]
 }
 
 // Override is a user decision about an "Egyéb" entry.

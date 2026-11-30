@@ -47,6 +47,8 @@ type Manifest struct {
 	// ToolPackages come from other package managers (flatpak, npm -g, pipx,
 	// uv tool, cargo install); listed by name, installed again on restore.
 	ToolPackages []sys.ToolPackage `json:"tool_packages,omitempty"`
+	// Releases are programs downloaded from GitHub releases.
+	Releases []ReleaseBinary `json:"releases,omitempty"`
 
 	// Notes are the user's own restore reminders (config: restore_notes),
 	// shown in the manual checklist at the end of a restore.
@@ -249,4 +251,14 @@ type Model struct {
 	Kind     string `json:"kind"`   // model | dataset | space
 	Revision string `json:"revision,omitempty"`
 	Size     int64  `json:"size"`
+}
+
+// ReleaseBinary is a program from GitHub releases (see catalog [[release]]).
+type ReleaseBinary struct {
+	ItemID  string `json:"item_id"`
+	Path    string `json:"path"` // home-relative
+	Repo    string `json:"repo"`
+	Asset   string `json:"asset"`
+	Binary  string `json:"binary"`
+	Version string `json:"version,omitempty"`
 }

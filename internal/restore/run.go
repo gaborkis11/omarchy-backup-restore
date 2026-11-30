@@ -55,7 +55,7 @@ type Options struct {
 	Snapshot     bool            // omarchy-snapshot create first
 	Migrations   []string        // migration file names to run
 	Recipes      map[string]bool // git item id -> run its install recipe
-	GitSaved     map[string]bool // git item id -> check out the backed-up commit, not the newest
+	SavedVersion map[string]bool // git/release item id -> the backed-up version, not the newest
 	Resolver     Resolver
 	HelperPath   string
 	// Interactive runs a command attached to the terminal (TUI: tea.ExecProcess).
@@ -625,7 +625,7 @@ func (r *runCtx) git() error {
 		dst := r.env.Abs(g.Path)
 		if sys.IsDir(filepath.Join(dst, ".git")) {
 			if remote, _ := r.env.Out(r.ctx, "git", "-C", dst, "remote", "get-url", "origin"); remote == g.Remote {
-				if r.o.GitSaved[g.ItemID] {
+				if r.o.SavedVersion[g.ItemID] {
 					if dirty, _ := r.env.Out(r.ctx, "git", "-C", dst, "status", "--porcelain", "--untracked-files=no"); dirty != "" {
 						r.warn(i18n.T("%s: helyi változások vannak, a mentett verzióra nem állunk vissza."), g.Path)
 					} else {
@@ -657,7 +657,7 @@ func (r *runCtx) git() error {
 		}
 		r.j.Created = append(r.j.Created, g.Path)
 		r.info(i18n.T("Git-projekt letöltve: %s"), g.Path)
-		if r.o.GitSaved[g.ItemID] {
+		if r.o.SavedVersion[g.ItemID] {
 			r.checkoutSaved(dst, g)
 		}
 	}
@@ -1094,6 +1094,7 @@ func (r *runCtx) recipes() error {
 }
 
 func (r *runCtx) post() error {
+	r.releases()
 	r.downloadModels()
 	seen := map[string]bool{}
 	for _, id := range sortedKeys(selKeys(r.sel)) {
@@ -1119,6 +1120,36 @@ func (r *runCtx) post() error {
 		}
 	}
 	return nil
+}
+
+// releases downloads the GitHub-release programs again (newest, or the
+// backed-up version when asked).
+func (r *runCtx) releases() {
+	for _, rb := range r.src.Manifest.Releases {
+		if !r.has(rb.ItemID) || r.o.DryRun {
+			continue
+		}
+		var rel *sys.Release
+		var err error
+		if r.o.SavedVersion[rb.ItemID] && rb.Version != "" {
+			for _, tag := range []string{"v" + rb.Version, rb.Version} {
+				if rel, err = sys.FetchRelease(r.ctx, rb.Repo, tag); err == nil {
+					break
+				}
+			}
+		} else {
+			rel, err = sys.FetchRelease(r.ctx, rb.Repo, "")
+		}
+		if err == nil {
+			err = sys.InstallReleaseAsset(r.ctx, rel, rb.Asset, rb.Binary, r.env.Abs(rb.Path))
+		}
+		if err != nil {
+			r.warn(i18n.T("%s letöltése a GitHubról nem sikerült: %v"), rb.Path, err)
+			r.manual(i18n.T("Töltsd le kézzel: https://github.com/%s/releases → ~/%s"), rb.Repo, rb.Path)
+			continue
+		}
+		r.info(i18n.T("Letöltve a GitHubról: ~/%s (%s)"), rb.Path, rel.Tag)
+	}
 }
 
 // downloadModels fetches the Hugging Face models listed in the backup again.

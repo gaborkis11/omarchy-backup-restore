@@ -93,7 +93,7 @@ type Candidate struct {
 	Reason    string // why not available / extra info
 	Installed bool   // packages: already installed
 	// Newer: a git project whose remote branch moved on since the backup.
-	// The restore takes the newest version unless Options.GitSaved asks for
+	// The restore takes the newest version unless Options.SavedVersion asks for
 	// the backed-up commit.
 	Newer        bool
 	SavedCommit  string
@@ -154,6 +154,17 @@ func Candidates(ctx context.Context, env *sys.Env, src *Source) []*Candidate {
 				if head := remoteHead(ctx, env, g.Remote, g.Branch); head != "" && head != g.Commit {
 					c.Newer, c.SavedCommit, c.RemoteCommit = true, g.Commit, head
 					c.Reason = strings.TrimSpace(c.Reason + " " + fmt.Sprintf(i18n.T("Azóta újabb verzió van a távoli tárolóban (mentett: %s, legújabb: %s). Alapból a legújabb kerül fel."), short(g.Commit), short(head)))
+				}
+			}
+		}
+		if it.Kind == inventory.KindRelease {
+			for _, rb := range m.Releases {
+				if rb.ItemID != it.ID || rb.Version == "" {
+					continue
+				}
+				if rel, err := sys.FetchRelease(ctx, rb.Repo, ""); err == nil && !sys.SameVersion(rel.Tag, rb.Version) {
+					c.Newer, c.SavedCommit, c.RemoteCommit = true, rb.Version, rel.Tag
+					c.Reason = strings.TrimSpace(c.Reason + " " + fmt.Sprintf(i18n.T("Azóta újabb kiadás jelent meg (mentett: %s, legújabb: %s). Alapból a legújabb kerül fel."), rb.Version, rel.Tag))
 				}
 			}
 		}

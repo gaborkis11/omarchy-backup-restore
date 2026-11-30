@@ -433,11 +433,11 @@ func (s *restoreSelect) Update(a *App, msg tea.Msg) tea.Cmd {
 			return pop()
 		case "v":
 			if c := s.newerAt(); c != nil {
-				if s.opts.GitSaved == nil {
-					s.opts.GitSaved = map[string]bool{}
+				if s.opts.SavedVersion == nil {
+					s.opts.SavedVersion = map[string]bool{}
 				}
-				saved := !s.opts.GitSaved[c.ID]
-				s.opts.GitSaved[c.ID] = saved
+				saved := !s.opts.SavedVersion[c.ID]
+				s.opts.SavedVersion[c.ID] = saved
 				it := s.tree.current().item
 				if saved {
 					it.reason = fmt.Sprintf(i18n.T("A mentett verzió kerül fel (%s)."), c.SavedCommit[:min(7, len(c.SavedCommit))])

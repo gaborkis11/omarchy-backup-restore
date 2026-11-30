@@ -22,7 +22,8 @@ const (
 	KindGit     = "git"     // git project: clone + kept files
 	KindSeed    = "seed"    // Omarchy config files that differ from /etc/skel
 	KindWebapp  = "webapp"
-	KindTool    = "tool" // installed again with flatpak / npm / pipx / uv / cargo
+	KindTool    = "tool"    // installed again with flatpak / npm / pipx / uv / cargo
+	KindRelease = "release" // downloaded again from GitHub releases
 )
 
 // Category ids in display order.
@@ -43,6 +44,7 @@ type Inventory struct {
 	Migrations  []string
 	Models      []manifest.Model
 	Tools       []sys.ToolPackage
+	Releases    []manifest.ReleaseBinary
 
 	// GlobalExcludes are restic exclude patterns applied to every backup.
 	GlobalExcludes []string
