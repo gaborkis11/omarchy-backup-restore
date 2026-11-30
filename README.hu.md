@@ -6,6 +6,11 @@ Mentő- és visszaállító program Omarchy-hoz. Titkosítva menti a beállítá
 programlistádat, a kulcsaidat és a fájljaidat pendrive-ra, külső lemezre vagy a
 Synology NAS-ra. Egy friss Omarchy-n ugyanonnan mindent visszarak.
 
+Nem egy óriási archívum: amit újra le lehet tölteni (programok, GitHubos projektek,
+flatpak, npm, pipx, uv, cargo, GitHub-kiadások, Hugging Face modellek), azt csak a
+nevével menti, és visszaállításkor onnan tölti le. A beállítások, a saját fájlok és a
+kulcsok kerülnek tényleges, titkosított mentésbe.
+
 <p align="center">
   <img src="docs/screenshots/02-menu.png" width="49%" alt="Főmenü">
   <img src="docs/screenshots/03-select.png" width="49%" alt="Mit mentsünk?">
@@ -88,34 +93,39 @@ Ha a gépen még nincs fent a program, előbb csináld meg a [0. részt](#0-rés
 
 5. **Várj pár másodpercet**, amíg felméri a gépet.
 
-6. **Mit mentsünk?** Megjelennek a kategóriák, pipákkal.
-   - Az alapbeállítás jó, **nem kell semmit változtatnod**. Minden be van pipálva, kivéve a nagy AI-modelleket.
+6. **Döntésre váró tételek** (csak ha van ilyen): az 1 GB-nál nagyobb mappák (pl. `~/Games`) és az ismeretlen programok adatai. Ezeket sehonnan nem lehet újra letölteni.
+   - `Space`: mentse-e most;
+   - `m`: mindig mentse, `s`: soha ne mentse (megjegyzi, többet nem kérdez);
+   - `n`: tovább.
+
+7. **Mit mentsünk?** Megjelennek a kategóriák, pipákkal.
+   - Az alapbeállítás jó, **nem kell semmit változtatnod**. Minden be van pipálva, kivéve az 1 GB-nál nagyobb mappákat. Az AI-modelleknek csak a neve kerül a mentésbe.
    - Ha bele akarsz nézni: `Enter` kinyit egy kategóriát, alul látod, mi van benne. `Space` ki- vagy bepipál.
    - Ami új az előző mentés óta, mellette **ÚJ** áll.
    - Felül látod, mennyi adat lesz, és mennyi hely van a lemezen.
    - **Ha kész vagy, nyomd meg az `n` gombot** (tovább).
 
-7. **Futó programok:** ha egy olyan program fut, amelynek az adatait mented (például a Chrome), a program szól. Válaszd valamelyiket:
+8. **Futó programok:** ha egy olyan program fut, amelynek az adatait mented (például a Chrome), a program szól. Válaszd valamelyiket:
    - zárd be a programot, és nyomd meg: **Bezártam őket, ellenőrizd újra**;
    - vagy **Konzisztens mentés pillanatképből** (futó programok mellett is ép lesz, a gép jelszavát kéri);
    - vagy **Folytatás így is**.
 
-8. **A gép jelszava (sudo):** ha rendszerszintű dolgot is mentesz (wifi, Bluetooth, módosított `/etc` fájlok, pl. az SDDM automatikus bejelentkezés), a terminál
+9. **A gép jelszava (sudo):** ha rendszerszintű dolgot is mentesz (wifi, Bluetooth, módosított `/etc` fájlok, pl. az SDDM automatikus bejelentkezés), a terminál
    kéri a **saját bejelentkezési jelszavadat**. Írd be, és nyomj Entert. Gépelés közben nem
    látszik semmi, ez így normális.
    Ha nem akarod megadni, nyomj `Ctrl + C`-t: akkor csak ezek a rendszerszintű tételek maradnak ki.
 
-9. **A mentés jelszava:**
+10. **A mentés jelszava:**
    - **Első alkalommal** kitalálsz egy új jelszót (legalább 8 karakter), és kétszer beírod.
      A *Helyreállító kulcs* sor maradjon `[x] igen`. Nyomj Entert.
    - Megjelenik a **helyreállító kulcsod** (például `K7M2P-QX4RT-…`). **Írd fel papírra, vagy fotózd le, és tedd el.**
      Ha a jelszót elfelejted, ezzel is meg tudod nyitni a mentést. Ez többé nem jelenik meg. Nyomj Entert.
    - **Későbbi mentéseknél** csak a jelszót kell beírnod egyszer.
 
-10. **Mentés:** folyamatjelzőt és hátralévő időt látsz. **Közben ne húzd ki a lemezt.**
+11. **Mentés:** folyamatjelzőt és hátralévő időt látsz. **Közben ne húzd ki a lemezt.**
     Az első mentés tovább tart, a későbbiek csak a változásokat írják, ezért gyorsabbak.
 
-11. **Kész.** Az összegzés megmutatja, mennyi adat került a mentésbe. Válaszd: **Vissza a menübe** vagy **Kilépés**.
+12. **Kész.** Az összegzés megmutatja, mennyi adat került a mentésbe, mi a legnagyobb, ami **nincs** benne (a teljes lista: `~/.local/state/obr/last-report-<célhely>.txt`), és hány mentés van a célhelyen. A végén a program ellenőrzi, hogy minden, amit csak névvel mentett, letölthető-e még. Válaszd: **Vissza a menübe** vagy **Kilépés**.
     A lemezt ezután kihúzhatod.
 
 > A mentés jelszava nélkül (vagy helyreállító kulcs nélkül) a mentést senki nem tudja
@@ -160,15 +170,17 @@ Ezt akkor csinálod, amikor újratelepíted a gépet, vagy új gépre költözö
 9. **Mit kérsz vissza?** Ugyanaz a pipás lista, mint mentéskor. Az alapbeállítás jó.
    - A **szürke** tételek ezen a gépen nem állíthatók vissza (például NVIDIA-csomag, ha nincs NVIDIA videokártya, vagy a Bluetooth-párosítás más gépen). Mellettük ott az ok.
    - A már telepített programok nincsenek bepipálva (nem kell újra feltenni őket).
+   - A **Gépfüggő** tételek (monitorok elrendezése, hang, `/etc` fájlok) csak ugyanazon a gépen vannak bepipálva; más gépen te döntesz.
+   - Ha egy GitHubos projektnek (pl. WhisperRocket) vagy egy GitHub-kiadásnak azóta **újabb verziója** van, mellette ott áll. Alapból a legújabb kerül fel; a `v` gombbal válthatsz a mentéskori verzióra.
    - **Nyomd meg az `n` gombot** (tovább).
 10. **Indítás:** az összegző képernyőn válaszd az **Indítás** pontot.
-11. **A gép jelszava (sudo):** a terminál kéri a bejelentkezési jelszavadat a programok telepítéséhez. Írd be, és nyomj Entert.
+11. **A gép jelszava (sudo):** a terminál kéri a bejelentkezési jelszavadat. Előtte a képernyő felsorolja, mihez kell (programok, szolgáltatások, `/etc` fájlok, tűzfal…). Írd be, és nyomj Entert.
 12. **Várj.** Látod a lépéseket: programok, kulcsok, beállítások, téma, webappok, fájlok.
     - Ha egy beállításfájlnál az Omarchy azóta változott, és ütközik a te változatoddal, a program
       megkérdezi, melyik maradjon. A `v` gomb megmutatja a különbséget. Ha bizonytalan vagy,
       válaszd: **A saját beállításom marad**.
     - A projektek telepítője közben megnyílik, és látod a kimenetét. A végén nyomj meg egy gombot.
-13. **Kész.** Az összegzés felsorolja, mi lett visszaállítva, és alul a **Teendőid**-et:
+13. **Kész.** Az utolsó lépés bekapcsolja a saját háttérszolgáltatásaidat, a lingert és a crontabot. Az összegzés felsorolja, mi lett visszaállítva, és alul a **Teendőid**-et (belépések: Tailscale, Claude Code, böngészők; Sunshine-párosítás; a mentésben nem szereplő Docker-konténerek; a saját `restore_notes` emlékeztetőid):
     - **Válaszd az Újraindítás most pontot.** A kulcstartó, a csoportok és a szolgáltatások ekkor lépnek teljesen életbe.
     - Újraindítás után a **Tailscale**-be jelentkezz be újra egy terminálban:
       `sudo tailscale up --operator=$USER --accept-routes`
@@ -181,7 +193,11 @@ Ezután minden ugyanúgy néz ki és működik, mint a régi gépen. A program i
 | Mi | Honnan |
 |---|---|
 | Telepített programok (Chrome, Spotify, Zed, Tailscale…) | Újra letölti a legfrissebb verziót. A beállításaik a mentésből jönnek. |
-| Saját GitHubos projektek (a `~/Applications`, `~/Work` stb. alatt) | Letölti a GitHubról, a saját fájljaidat (például `config.json`) a mentésből teszi mellé. |
+| Saját GitHubos projektek (a `~/Applications`, `~/Work` stb. alatt) | Letölti a GitHubról (a legújabbat, vagy kérésre a mentéskorit), a saját fájljaidat (például `config.json`) a mentésből teszi mellé. Ha fel nem töltött munka van benne (másik ág, stash), az egészet menti. |
+| flatpak, `npm -g`, `pipx`, `uv tool`, `cargo install` programok | Újra telepíti őket; a mentésben csak a nevük van. |
+| GitHub-kiadásból letöltött programok (a katalógus `[[release]]` sorai) | Újra letölti őket a GitHubról. |
+| Hugging Face modellek | `hf download`-dal tölti le újra (név és revízió szerint). |
+| Monitorok elrendezése, hangeszközök, videokártyás csomagok | Gépfüggő: ugyanazon a gépen visszajön, más gépen felajánlja, de nincs bepipálva. |
 | Kézzel letöltött programok (`~/Applications`, `~/.local/bin`) | A mentésből. |
 | Webappok, téma, kapcsolók | Az Omarchy saját parancsaival hozza létre újra. |
 | Beállítások (Hyprland, a szélre húzás, dock), kulcsok, fájlok | A mentésből. |
@@ -244,8 +260,19 @@ A programban válaszd a **Synology / NAS hozzáadása** pontot ugyanazokkal az a
 A mentés ettől kezdve magától fut, a végén értesítést kapsz. Ha a gép ki volt kapcsolva, a következő indításkor pótolja.
 Kikapcsolás: ugyanitt a **Kikapcsolás** pont.
 
-**Régi mentések törlése:** Dock-ikon → **`5` Beállítások**, és add meg, hány napi, heti és havi mentés maradjon (például 7 / 4 / 12).
-A program minden mentés után magától törli a régebbieket.
+Egy második, napi időzítő (`obr status --notify`) szól, ha az utolsó mentés nem sikerült, vagy 3 napnál régebbi. Az ütemezett mentés soha nem kérdez: a nagy, új mappák kimaradnak, és az értesítés felsorolja őket.
+
+**Régi mentések törlése:** alapból az **utolsó 3 mentés** marad meg, a régebbieket minden mentés után törli. Így a mentés a gép mostani állapotát tükrözi: amit a gépről törölsz, az pár mentés után a mentésből is kikopik. A **`5` Beállítások** alatt megadhatsz más számot, napi/heti/havi szabályt, vagy azt, hogy minden mentés maradjon.
+
+**További beállítások** a `~/.config/obr/config.toml` fájlban (mind elhagyható):
+
+```toml
+large_item_gb = 1            # ennél nagyobb mappákra rákérdez, és alapból kihagyja
+remind_after_days = 3        # ennyi nap után figyelmeztet
+restore_notes = ["Előbb az adatbázis-konténert állítsd vissza (a saját mentéséből)."]
+```
+
+A `restore_notes` sorai minden mentéssel együtt utaznak, és a visszaállítás végén a teendőlistában jelennek meg.
 
 ---
 
@@ -260,11 +287,13 @@ A program minden mentés után magától törli a régebbieket.
 | `n` | Tovább (a pipás listákból) |
 | `a` | Egy kategória összes tétele be / ki |
 | `d` | Részletek panel ki / be |
+| `m` / `s` / `c` | Mappa megjelölése: mindig / soha / gyorsítótár (mentéskor) |
+| `v` | Legújabb vagy mentéskori verzió (git-projekt, GitHub-kiadás; visszaállításkor) |
 | `Tab` | Következő mező (űrlapokon) |
 | `Esc` | Vissza |
 | `Ctrl + C` | Kilépés |
 
-Terminálból is indítható: `obr` (főmenü), `obr tui backup` (egyből mentés), `obr tui restore` (egyből visszaállítás).
+Terminálból is indítható: `obr` (főmenü), `obr tui backup` (egyből mentés), `obr tui restore` (egyből visszaállítás). Az `obr status` megmondja, mikor volt az utolsó sikeres mentés.
 
 ---
 

@@ -44,6 +44,10 @@ Omarchy configs you changed are **merged** with the defaults of the newer Omarch
 ## Features
 
 - **Fresh survey on every start.** Anything installed or changed since the last backup is marked **NEW**. Nothing is hard-coded to one machine.
+- **An inventory, not a giant archive.** What can be downloaded again is saved by name only and fetched on restore: pacman/AUR packages, pushed git projects, flatpak, `npm -g`, `pipx`, `uv tool` and `cargo` programs, GitHub-release binaries and Hugging Face models. Only settings, your own files and secrets are copied (encrypted).
+- **Asks before large or unknown data.** Folders of 1 GB or more and data of unknown programs are listed on a decision screen before the backup; mark them *always* or *never* once and `obr` remembers.
+- **Shows what is left out.** Every backup writes a report of what is *not* in it (not selected, waiting for a decision, never saved), with size and reason. The never-saved paths live in the catalog with a reason each.
+- **Checks the inventory.** After each backup `obr` verifies that every package, git remote, release and model kept by name can still be downloaded.
 - **Pick what to keep**, by category:
   - Omarchy & desktop: only what differs from Omarchy's defaults
   - Web apps & launchers
@@ -51,6 +55,7 @@ Omarchy configs you changed are **merged** with the defaults of the newer Omarch
   - App settings & data
   - Keys & logins
   - System: services (also your own user units and drop-ins, enabled after the files are back), linger, crontab, firewall rules (ufw), groups, keyboard, Wi-Fi, Bluetooth, printers, changed `/etc` files (e.g. SDDM autologin)
+  - Machine-specific: monitor layout, audio devices, graphics-card packages and settings. On another machine they are offered but not ticked.
   - Personal files
   - AI models
   - Other: data of programs `obr` does not know, so nothing gets lost silently
@@ -60,14 +65,16 @@ Omarchy configs you changed are **merged** with the defaults of the newer Omarch
   - It re-applies themes, toggles and web apps with Omarchy's own commands.
   - It three-way merges your changed configs with the new defaults, and asks you when they conflict.
   - It can run the Omarchy migrations your old configs never received.
+  - It tells you when a git project or a GitHub release has a newer version than the backup, and lets you pick the newest (default) or the backed-up one.
 - **Safe restore:**
   - takes a system snapshot first;
   - copies every overwritten file to an undo folder (`obr undo`);
   - skips hardware-specific items on different hardware (for example NVIDIA packages or Bluetooth pairings);
-  - never touches `fstab`, the bootloader, `passwd`/`shadow`, auto-login and similar.
+  - never touches `fstab`, the bootloader, `passwd`/`shadow`, `sudoers` and similar;
+  - says before the password prompt what `sudo` is needed for, and ends with a checklist of what to do by hand.
 - **Self-contained restore kit:** every backup carries the program itself, so a fresh machine needs one command and no internet download of `obr`.
 - **One-click app:** a dock icon and an app-menu entry. The first start asks for the language (**English** or **Hungarian**).
-- **Scheduled backups** (systemd user timer) with a retention policy.
+- **Scheduled backups** (systemd user timer). By default the last **3** backups are kept, so the backup mirrors the machine and deleted files wear out of it. A reminder warns when the last backup failed or is older than 3 days.
 
 ## Requirements
 
@@ -121,23 +128,24 @@ The first start asks for the language. You can change it later in **Settings**.
 2. **Start the app** (dock icon), and choose **1 Make a backup**.
 3. **Where to?** Pick the drive (for example `Drive: BACKUP`) and press Enter. `obr` remembers it, and next time it goes straight to the next step.
 4. **Wait a few seconds** while it surveys the machine.
-5. **What should be saved?** The defaults are good; you do not have to change anything.
+5. **Decide about new data** (only when there is something): large folders (1 GB or more) and data of programs `obr` does not know. `Space` backs up this time or not; `m` = always, `s` = never (remembered). `n` continues.
+6. **What should be saved?** The defaults are good; you do not have to change anything.
    - `Enter` opens a category, and the panel at the bottom explains the highlighted item.
    - `Space` ticks or unticks.
    - Items new since the last backup are marked **NEW**.
    - The header shows the total size and the free space at the destination.
    - Press **`n`** to continue.
-6. **Running programs:** if a program whose data you back up is running (for example Chrome), `obr` tells you. Then either:
+7. **Running programs:** if a program whose data you back up is running (for example Chrome), `obr` tells you. Then either:
    - close it and choose **check again**;
    - choose **Consistent backup from a snapshot** (a btrfs snapshot; needs your password);
    - or continue anyway.
-7. **Administrator password (sudo):** only asked if you back up system items (Wi-Fi, Bluetooth, changed `/etc` files). Type your login password in the terminal; nothing appears while typing. Press `Ctrl+C` to skip, and the system items are simply left out.
-8. **Backup password:**
+8. **Administrator password (sudo):** only asked if you back up system items (Wi-Fi, Bluetooth, changed `/etc` files). Type your login password in the terminal; nothing appears while typing. Press `Ctrl+C` to skip, and the system items are simply left out.
+9. **Backup password:**
    - **The first time**, invent a new password (at least 8 characters) and type it twice. Keep **Recovery key: yes**.
    - Write down or photograph the **recovery key** shown next. It opens the backup if you forget the password, and it is never shown again.
    - **Later backups** only ask for the password once.
-9. **Wait.** You see a progress bar and the time left. **Do not unplug the drive meanwhile.**
-10. **Done.** The summary shows what was saved. At the end, `obr` verifies the backup and refreshes the restore kit on the drive.
+10. **Wait.** You see a progress bar and the time left. **Do not unplug the drive meanwhile.**
+11. **Done.** The summary shows what was saved, the largest things that are *not* in the backup (the full list is in `~/.local/state/obr/last-report-<destination>.txt`) and how many backups the destination holds. At the end, `obr` verifies the backup, checks that everything kept by name can still be downloaded, and refreshes the restore kit on the drive.
 
 <p align="center">
   <img src="docs/screenshots/05-recovery-key.png" width="49%" alt="Recovery key">
@@ -173,10 +181,12 @@ The first start asks for the language. You can change it later in **Settings**.
 7. **What do you want back?** The same tree as when backing up.
    - **Grey items** cannot be restored on this machine, and the reason is shown next to them.
    - Programs that are already installed are not ticked.
+   - **Machine-specific** items (monitor layout, audio, `/etc` files) are ticked only on the same machine.
+   - A git project or GitHub release with a **newer version** says so; `v` switches between the newest and the backed-up version.
    - Press **`n`**.
-8. **Start**, then type your login password when `sudo` asks for it (needed to install programs).
+8. **Start**, then type your login password when `sudo` asks for it. The screen lists what it is needed for (programs, services, `/etc` files, firewall…).
 9. **Conflicts:** if Omarchy changed a default that you had also changed, `obr` asks which one to keep. `v` shows the differences. If unsure, choose **Keep my setting**.
-10. **Done.** Choose **Restart now**. After the restart:
+10. **Done.** The last step enables your own services, linger and the crontab, and the summary ends with **Your to-dos**: logins (Tailscale, Claude Code, browsers), Sunshine pairing, Docker containers that are not in the backup, and your own `restore_notes`. Choose **Restart now**. After the restart:
     - **Tailscale** users: log in again with `sudo tailscale up --operator=$USER --accept-routes`.
     - **Bluetooth devices** need pairing again if this is a different machine.
 
@@ -233,9 +243,9 @@ Then choose **Add Synology / NAS** with the same details and browse to the folde
 4. Type the backup password (and the NAS password), and accept that they are stored in `~/.config/obr/secrets/`.
    The files are readable only by your user. Unattended backups cannot work otherwise.
 
-The backup runs in the background and you get a notification at the end. Missed runs are caught up after boot.
+The backup runs in the background and you get a notification at the end. Missed runs are caught up after boot. A second, daily timer (`obr status --notify`) warns you when the last backup failed or is older than 3 days. Scheduled runs never ask: large new folders are left out and named in the notification.
 
-**Retention:** in **Settings**, set how many daily, weekly and monthly backups to keep (for example 7 / 4 / 12). Older ones are deleted after each backup.
+**Retention:** by default the **last 3 backups** are kept and older ones are deleted after each backup, so what you delete from the machine wears out of the backup. In **Settings** you can change the number, add daily/weekly/monthly rules, or keep everything.
 
 ---
 
@@ -244,8 +254,11 @@ The backup runs in the background and you get a notification at the end. Missed 
 | What | From where |
 |---|---|
 | Installed programs (pacman, AUR) | **Reinstalled from the repositories, latest version.** Only the list is in the backup. |
-| Git projects that are pushed (GitHub etc.) | **Cloned again**, then the local untracked files (for example `config.json`) come from the backup. An `install.sh` can be run. |
-| Git projects with unpushed changes | From the backup, without `venv`, `node_modules`, `dist`… |
+| Git projects that are pushed (GitHub etc.) | **Cloned again** (the newest version, or the backed-up one on request), then the local untracked files (for example `config.json`) come from the backup. An `install.sh` can be run. |
+| Git projects with unpushed changes, other unpushed branches or stashes | From the backup, without `venv`, `node_modules`, `dist`… |
+| flatpak, `npm -g`, `pipx`, `uv tool`, `cargo install` programs | **Installed again** by their package manager. Only the names are in the backup. |
+| GitHub-release programs listed in the catalog (`[[release]]`) | **Downloaded again** (newest or backed-up release). |
+| Hugging Face models | **Downloaded again** with `hf download` (name and revision are in the backup). |
 | Downloaded programs (`~/Applications`, `~/.local/bin`, AppImages) | From the backup. |
 | Omarchy web apps, theme, font, toggles | Re-created with Omarchy's own commands. |
 | Omarchy / Hyprland configs | From the backup, three-way merged with the new defaults. |
@@ -255,8 +268,9 @@ The backup runs in the background and you get a notification at the end. Missed 
 | App settings & data (Chrome profile, Spotify, Obsidian, Zed…) | From the backup, without caches. |
 | Keyring, SSH, GitHub login, API keys | From the backup (encrypted). |
 | Services, groups, keyboard, time zone, Wi-Fi, Bluetooth, printers | Re-applied (some items only on the same hardware). |
+| Monitor layout, audio devices, graphics-card packages | Machine-specific: ticked on the same machine, offered (unticked) on another one; GPU packages only on matching hardware. |
 
-`obr` knows many apps through its [catalog](internal/catalog/catalog.toml). Anything it does not know still shows up under **Other**, where you can mark it *always*, *never* or *cache*.
+`obr` knows many apps through its [catalog](internal/catalog/catalog.toml). Anything it does not know still shows up under **Other**, where you can mark it *always*, *never* or *cache*. The paths that are never saved are listed in the same catalog (`[[skip]]`), each with its reason.
 
 ## Keys
 
@@ -269,6 +283,8 @@ The backup runs in the background and you get a notification at the end. Missed 
 | `n` | Next (from the selection lists) |
 | `a` | Tick or untick a whole category |
 | `d` | Toggle the details panel |
+| `m` / `s` / `c` | Mark a folder *always* / *never* / *cache* (backup) |
+| `v` | Newest or backed-up version of a git project or release (restore) |
 | `Tab` | Next field |
 | `Esc` | Back |
 | `Ctrl+C` | Quit |
@@ -280,24 +296,40 @@ Everything also works without the interface:
 ```bash
 obr scan                                   # what would be backed up
 obr dest add --name BACKUP --path /run/media/$USER/BACKUP
-obr backup --dest BACKUP [--dry-run] [--consistent]
+obr backup --dest BACKUP [--dry-run] [--consistent] [--skip-verify]
 obr list --dest BACKUP
 obr check --dest BACKUP --read-data 5%
 obr restore --source /run/media/$USER/BACKUP --list
-obr restore --source /run/media/$USER/BACKUP [--select defaults|all|ids] [--dry-run]
-obr prune --dest BACKUP --keep-daily 7 --keep-weekly 4 --keep-monthly 12
+obr restore --source /run/media/$USER/BACKUP [--select defaults|all|ids] [--versions latest|saved] [--dry-run]
+obr prune --dest BACKUP [--keep-last 3]
 obr schedule enable --dest BACKUP --when daily
+obr status [--notify]                      # when the last successful backup ran
 obr undo
 obr tui backup | obr tui restore           # open the app directly in backup / restore
 ```
 
 Language: the first start asks, or set `language = "en" | "hu"` in `~/.config/obr/config.toml` or the `OBR_LANG` environment variable.
 
+Other settings in `~/.config/obr/config.toml` (all optional):
+
+```toml
+large_item_gb = 1            # folders this big are asked about and left out by default
+remind_after_days = 3        # obr status / the menu warn after this many days
+restore_notes = ["Restore the database container first (see its own backup)."]
+
+[retention]
+keep_last = 3                # default when nothing is set; keep_all = true keeps everything
+```
+
+`restore_notes` travel with every backup and appear in the checklist at the end of a restore. Decisions about folders (*always*, *never*, *cache*) are in `~/.config/obr/overrides.toml`.
+
 ## Security
 
 - Backups are encrypted by restic (AES-256). The password never appears in command lines or logs.
 - `obr` never runs as root. Only a small helper (`obr helper`) runs through `sudo`, with a strict allowlist of system paths. A deny list covers `fstab`, `machine-id`, `passwd`/`shadow`, `sudoers`, bootloader files and more, and tests check it.
 - The Tailscale node identity is never copied; you log in again instead.
+- Firewall rules are restored as `ufw` commands, never by copying `/etc/ufw`. An SDDM auto-login file gets the user name of the new machine.
+- What is saved only by name (packages, repositories, models) holds no data from your machine; everything else is in the encrypted repository.
 - Before a restore, `obr` takes a system snapshot (`omarchy-snapshot`). Every file it overwrites is copied to `~/.local/state/obr/restore-*/undo/`.
 
 ## Troubleshooting

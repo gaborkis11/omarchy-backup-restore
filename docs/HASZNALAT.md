@@ -37,23 +37,25 @@ Terminálból: `obr` (menü), `obr tui backup`, `obr tui restore`.
 2. Indítsd el az **Omarchy mentés** indítót.
 3. **Hova?** Válaszd ki a lemezt, például „Lemez: BACKUP”. A program megjegyzi, és legközelebb ezt a lépést kihagyja.
 4. **Felmérés:** pár másodperc alatt végignézi a gépet.
-5. **Mit mentsünk?** Kategóriák pipákkal. Az alapbeállítás jó: minden be van pipálva, kivéve az AI-modelleket és a nagy, ismeretlen mappákat.
+5. **Döntésre váró tételek** (csak ha van ilyen): az 1 GB-nál nagyobb új mappák és az ismeretlen programok adatai, amelyeket sehonnan nem lehet újra letölteni. `Space` = most mentse-e, `m` = mindig, `s` = soha (megjegyzi), `n` = tovább.
+6. **Mit mentsünk?** Kategóriák pipákkal. Az alapbeállítás jó: minden be van pipálva, kivéve az 1 GB-nál nagyobb mappákat és a nagy, ismeretlen mappákat. Az AI-modelleknek csak a neve kerül a mentésbe.
    - `Enter` kinyit egy kategóriát. Alul látod, mi van az adott tételben.
    - Ami új az előző mentés óta, azt **ÚJ** címke jelöli.
-   - Az **Egyéb** kategóriában az ismeretlen programok mappái vannak. Itt `m` = mindig mentsd, `s` = soha, `c` = gyorsítótár (nem kell). A program ezt megjegyzi.
+   - Az **Egyéb** kategóriában az ismeretlen programok mappái vannak. Itt `m` = mindig mentsd, `s` = soha, `c` = gyorsítótár (nem kell). A program ezt megjegyzi. A személyes mappákon is működik az `m` és az `s`.
+   - A **Gépfüggő** kategóriában van, ami ehhez a géphez kötődik: monitorok elrendezése, hangeszközök, videokártyás csomagok és beállítások.
    - Felül látod, mennyi a kiválasztott adat, és mennyi a szabad hely a lemezen.
    - `n` = tovább.
-6. **Ellenőrzés:** ha fut egy program, amelynek az adatait mented (például a Chrome), szól. Ilyenkor:
+7. **Ellenőrzés:** ha fut egy program, amelynek az adatait mented (például a Chrome), szól. Ilyenkor:
    - bezárod, és újra ellenőrizteted;
    - vagy a **Konzisztens mentés** lehetőséget választod: pillanatképből ment, így futó programok mellett is ép lesz;
    - vagy folytatod így is.
-7. **Rendszergazdai jelszó:** csak akkor kéri, ha rendszerszintű dolgot is mentesz (wifi, Bluetooth). A jelszót a `sudo` kéri, nem az obr. Ha kihagyod, ezek a tételek kimaradnak.
-8. **A mentés jelszava:**
+8. **Rendszergazdai jelszó:** csak akkor kéri, ha rendszerszintű dolgot is mentesz (wifi, Bluetooth, módosított `/etc` fájlok). A jelszót a `sudo` kéri, nem az obr. Ha kihagyod, ezek a tételek kimaradnak.
+9. **A mentés jelszava:**
    - Első alkalommal kétszer kell megadni, legalább 8 karakter.
    - Kapsz egy **helyreállító kulcsot** (például `ABCDE-FGHJK-…`). **Írd fel vagy fotózd le!** Ha a jelszót elfelejted, ezzel is megnyitható a mentés.
    - Később már csak egyszer kéri.
-9. **Mentés:** folyamatjelző, hátralévő idő. A végén a program ellenőrzi a mentést, és a lemezre teszi a visszaállító készletet (`kit/`).
-10. **Kész:** az összegzés megmutatja, mennyi adat került a mentésbe. A második mentés már csak a változásokat írja, ezért sokkal gyorsabb.
+10. **Mentés:** folyamatjelző, hátralévő idő. A végén a program ellenőrzi a mentést, megnézi, hogy minden, amit csak névvel mentett (csomagok, GitHubos projektek, modellek), letölthető-e még, és a lemezre teszi a visszaállító készletet (`kit/`).
+11. **Kész:** az összegzés megmutatja, mennyi adat került a mentésbe, mi a legnagyobb, ami **nincs** benne és miért, valamint hány mentés van a célhelyen. A teljes lista a `~/.local/state/obr/last-report-<célhely>.txt` fájlban van. A második mentés már csak a változásokat írja, ezért sokkal gyorsabb.
 
 > Ne húzd ki a lemezt, amíg a mentés fut!
 
@@ -84,7 +86,7 @@ Menü → **Ütemezett mentés** → **Bekapcsolás**:
 3. Add meg a mentés jelszavát (és a NAS jelszavát, ha NAS-ra mentesz).
 4. Fogadd el a jelszó tárolását. Felügyelet nélküli mentéshez a jelszót a gépen kell tárolni: `~/.config/obr/secrets/`, csak a te felhasználód olvashatja.
 
-A mentés a háttérben fut, a végén értesítést kapsz. Ha a gép ki volt kapcsolva, bekapcsolás után pótolja.
+A mentés a háttérben fut, a végén értesítést kapsz. Ha a gép ki volt kapcsolva, bekapcsolás után pótolja. Egy napi emlékeztető (`obr status --notify`) szól, ha az utolsó mentés nem sikerült, vagy 3 napnál régebbi. Az ütemezett mentés nem kérdez: a nagy, új mappák kimaradnak, és az értesítés felsorolja őket.
 Lemezre ütemezett mentésnél a lemeznek csatlakoztatva kell lennie, ezért ez NAS-ra a legkényelmesebb.
 
 ## Mentések kezelése
@@ -102,7 +104,9 @@ Menü → **Mentések kezelése** → célhely → jelszó. A listában:
 
 ## Beállítások
 
-- **Napi / heti / havi mentések:** hány régi mentés maradjon meg. Üresen minden marad. Javaslat: 7 / 4 / 12.
+- **Megtartott mentések:** az utolsó ennyi mentés marad meg (üresen 3). Így a mentés a gép mostani állapotát tükrözi, a törölt fájlok pár mentés után kikopnak belőle.
+- **Napi / heti / havi mentések:** további szabály, ha régebbi állapotokat is meg akarsz tartani.
+- **Minden mentés maradjon:** semmit nem töröl.
 - **Konzisztens mentés:** mindig pillanatképből mentsen. Rendszergazdai jelszót kér.
 - **Törlés: …:** célhely eltávolítása a listából. A mentést magát nem törli.
 
@@ -111,10 +115,20 @@ Menü → **Mentések kezelése** → célhely → jelszó. A listában:
 | Mi | Honnan jön vissza |
 |---|---|
 | Telepített programok (pacman, AUR) | **Újratelepítés a tárolókból, a legfrissebb verzióval.** A mentés csak a listát tartalmazza. |
-| Git-projektek, amelyek fent vannak a GitHubon (például WhisperRocket) | **Letöltés a GitHubról**, utána a helyi, nem verziókezelt fájlok (például `config.json`) a mentésből. A telepítőt (`install.sh`) felajánlja. |
-| Git-projektek feltöltetlen változásokkal | A mentésből, egészben (a `venv`, `node_modules` stb. nélkül). |
+| Git-projektek, amelyek fent vannak a GitHubon (például WhisperRocket) | **Letöltés a GitHubról**, utána a helyi, nem verziókezelt fájlok (például `config.json`) a mentésből. A telepítőt (`install.sh`) felajánlja. Ha azóta újabb verzió van, jelzi; a `v` gombbal a mentéskori verziót kérheted. |
+| Git-projektek feltöltetlen változásokkal (másik ágon vagy stash-ben is) | A mentésből, egészben (a `venv`, `node_modules` stb. nélkül). |
+| flatpak, `npm -g`, `pipx`, `uv tool`, `cargo install` programok | Újratelepítés a saját csomagkezelőjükkel; a mentésben csak a nevük van. |
+| GitHub-kiadásból letöltött programok (katalógus `[[release]]`) | Újra letöltés a GitHubról (a legújabb, vagy kérésre a mentéskori). |
+| Hugging Face modellek | `hf download` név és revízió szerint. |
+| Saját háttérszolgáltatások, linger, crontab | A unitfájlok a mentésből; a legvégén bekapcsolja őket, a crontabhoz csak a hiányzó sorokat adja. |
+| Tűzfalszabályok (ufw) | `ufw` parancsokkal veszi fel újra őket. |
+| Módosított `/etc` fájlok (pl. automatikus bejelentkezés) | Ugyanazon a gépen alapból visszajönnek, más gépen te döntesz. Az autologin az új gép felhasználónevét kapja. |
+| Monitorok elrendezése, hang, videokártyás csomagok | Gépfüggő: ugyanazon a gépen visszajön, más gépen felajánlja, de nincs bepipálva. |
 | Kézzel letöltött programok (AppImage, `~/Applications`, `~/.local/bin`) | A mentésből, fájlként. |
 | Omarchy webappok | Az Omarchy hozza létre újra (`omarchy-webapp-install`). |
 | Téma, kapcsolók, betűtípus | Az Omarchy saját parancsai állítják be újra. |
 | Alkalmazások beállításai és adatai, kulcsok, fájlok | A mentésből. |
 | mise-eszközök (Claude Code, gh…) | Az Omarchy mise-beállítása telepíti őket első használatkor. A beállításaik (például `~/.claude`) a mentésből jönnek. |
+| Ami nincs a mentésben (pl. Docker-konténerek) | A visszaállítás végi teendőlista felsorolja. Saját emlékeztetőt a `~/.config/obr/config.toml` `restore_notes` sorába írhatsz. |
+
+A soha nem mentett utak (gyorsítótárak, letöltött fejlesztőeszközök, az Omarchy által kezelt állapot) a katalógusban vannak felsorolva (`internal/catalog/catalog.toml`, `[[skip]]`), mindegyik mellett az ok.

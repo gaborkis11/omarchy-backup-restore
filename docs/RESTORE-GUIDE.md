@@ -52,16 +52,26 @@ A programban válaszd a **Synology / NAS hozzáadása** lehetőséget, és add m
    - A szürke tételek ezen a gépen nem állíthatók vissza, például az NVIDIA-csomag AMD
      videokártyán, vagy a Bluetooth-párosítás más adapterrel.
    - A már telepített programok alapból nincsenek bepipálva.
-5. **Indítás:** a rendszergazdai jelszót a `sudo` kéri.
+   - A **Gépfüggő** tételek (monitorok elrendezése, hang, módosított `/etc` fájlok) csak
+     ugyanazon a gépen vannak bepipálva; más gépen te döntesz.
+   - Ha egy GitHubos projektnek vagy GitHub-kiadásnak azóta újabb verziója van, mellette ott
+     áll. Alapból a legújabb kerül fel; a `v` billentyűvel a mentéskorit kérheted.
+   - A csomagoknál látod, melyik verzió volt mentéskor, és melyik települ most.
+5. **Indítás:** a rendszergazdai jelszót a `sudo` kéri. Előtte a képernyő felsorolja, mihez kell.
 6. Ha egy Omarchy-beállításfájl alapértéke azóta megváltozott, és a te módosításaid ütköznek
    vele, a program megkérdezi, melyik maradjon. A `v` billentyűvel megnézheted a különbséget.
 
 ## 4. A végén
 
+Az utolsó lépés bekapcsolja a saját háttérszolgáltatásaidat (`~/.config/systemd/user`), a
+lingert (bejelentkezés nélkül is induljanak) és a crontabot (csak a hiányzó sorok kerülnek be).
+
 - **Újraindítás:** ez kell ahhoz, hogy a kulcstartó, a csoporttagság (például `docker`) és a szolgáltatások teljesen érvényesüljenek.
 - **Tailscale:** jelentkezz be újra a `sudo tailscale up --operator=$USER --accept-routes` paranccsal.
 - **Bluetooth:** más gépen a fülhallgatókat újra kell párosítani.
-- **Teendők:** az összegző képernyő felsorolja, mit kell még kézzel megcsinálnod.
+- **Teendők:** az összegző képernyő felsorolja, mit kell még kézzel megcsinálnod: belépések
+  (Claude Code, böngészők), Sunshine–Moonlight párosítás, a mentésben nem szereplő
+  Docker-konténerek, és a saját emlékeztetőid (`restore_notes` a `~/.config/obr/config.toml`-ban).
 
 ## Ha valami nem tetszik
 
