@@ -784,4 +784,13 @@ var en = map[string]string{
 	"Töltsd le kézzel: https://github.com/%s/releases → ~/%s":                                                                                         "Download it by hand: https://github.com/%s/releases → ~/%s",
 	"Letöltve a GitHubról: ~/%s (%s)":                                                                                                                 "Downloaded from GitHub: ~/%s (%s)",
 	"Azóta újabb kiadás jelent meg (mentett: %s, legújabb: %s). Alapból a legújabb kerül fel.":                                                        "A newer release is out since the backup (saved: %s, newest: %s). The newest is installed by default.",
+	"Az AUR nem érhető el (nincs hálózat vagy yay), az AUR-csomagok nem ellenőrizhetők.":                                                              "The AUR cannot be reached (no network or no yay); the AUR packages could not be checked.",
+	"Az AUR-ban már nincs meg: %s (új gépen nem telepíthető; érdemes a programot külön menteni).":                                                     "No longer in the AUR: %s (cannot be installed on a new machine; consider saving the program separately).",
+	"A tárolókban már nincs meg: %s (új gépen nem telepíthető).":                                                                                      "No longer in the repositories: %s (cannot be installed on a new machine).",
+	"A git-projekt távoli tárolója nem érhető el: %s (%s). Ha megszűnt, mentsd egészben.":                                                             "The git project's remote cannot be reached: %s (%s). If it is gone, back the project up whole.",
+	"A GitHub-kiadás nem érhető el: %s (%v).":                                                                                                         "The GitHub release cannot be reached: %s (%v).",
+	"A Hugging Face modell nem ellenőrizhető: %s (%v).":                                                                                               "The Hugging Face model could not be checked: %s (%v).",
+	"A Hugging Face modell már nincs meg: %s.":                                                                                                        "The Hugging Face model is gone: %s.",
+	"A leltár ellenőrzése: letölthető-e még minden…":                                                                                                  "Checking the inventory: can everything still be downloaded…",
+	"ne ellenőrizze, hogy a csak névvel mentett tételek letölthetők-e":                                                                                "do not check that items saved by name can still be downloaded",
 }

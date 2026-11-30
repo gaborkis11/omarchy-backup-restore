@@ -39,6 +39,7 @@ type Options struct {
 	DestName   string
 	Retention  []string // restic forget policy flags, empty = keep everything
 	Notes      []string // the user's restore reminders (config: restore_notes)
+	Verify     bool     // check that everything kept by name can still be downloaded
 }
 
 // Result of a run.
@@ -305,6 +306,12 @@ func Run(ctx context.Context, env *sys.Env, inv *inventory.Inventory, loc *engin
 			warn(i18n.T("Rendszerbeállítások gyűjtése nem sikerült: %v"), err)
 		} else {
 			m.System.Collected = true
+		}
+	}
+	if o.Verify {
+		emit(Event{Phase: "verify", Message: i18n.T("A leltár ellenőrzése: letölthető-e még minden…")})
+		for _, w := range Verify(ctx, env, m, sel) {
+			warn("%s", w)
 		}
 	}
 	m.Warnings = append(m.Warnings, res.Warnings...)

@@ -151,6 +151,13 @@ func (f *Fake) On(prefix string, stdout string, err error) {
 	f.responses = append(f.responses, fakeResp{prefix: prefix, res: Result{Stdout: []byte(stdout)}, err: err})
 }
 
+// OnResult scripts a full result (stdout and stderr) for commands starting with prefix.
+func (f *Fake) OnResult(prefix string, res Result, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.responses = append(f.responses, fakeResp{prefix: prefix, res: res, err: err})
+}
+
 func (f *Fake) Run(_ context.Context, c Cmd) (Result, error) {
 	f.mu.Lock()
 	f.Calls = append(f.Calls, c)

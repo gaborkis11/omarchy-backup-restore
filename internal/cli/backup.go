@@ -23,6 +23,7 @@ func cmdBackup(ctx context.Context, args []string) error {
 	dry := fs.Bool("dry-run", false, i18n.T("csak kiírja, mi kerülne a mentésbe"))
 	consistent := fs.Bool("consistent", false, i18n.T("mentés btrfs pillanatképből (sudo kell)"))
 	skipCheck := fs.Bool("skip-check", false, i18n.T("a mentés utáni ellenőrzés kihagyása"))
+	skipVerify := fs.Bool("skip-verify", false, i18n.T("ne ellenőrizze, hogy a csak névvel mentett tételek letölthetők-e"))
 	only := fs.String("only", "", i18n.T("csak ezek a tételek (vesszővel elválasztott azonosítók)"))
 	without := fs.String("without", "", i18n.T("ezek a tételek kimaradnak (vesszővel)"))
 	home := fs.String("home", "", i18n.T("más home mappa mentése (teszteléshez)"))
@@ -101,7 +102,7 @@ func cmdBackup(ctx context.Context, args []string) error {
 	res, err := backup.Run(ctx, app.Env, inv, loc, backup.Options{
 		Consistent: *consistent || app.Config.ConsistentSnapshot, SkipCheck: *skipCheck,
 		DestName: dest.Name, Retention: retentionFlags(app.Config.Retention),
-		Notes: app.Config.RestoreNotes,
+		Notes: app.Config.RestoreNotes, Verify: !*skipVerify,
 	}, func(e backup.Event) {
 		if interactive {
 			printEvent(e, &lastLine)
