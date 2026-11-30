@@ -258,7 +258,7 @@ func (s *pendingSelect) Update(a *App, msg tea.Msg) tea.Cmd {
 func (s *pendingSelect) View(a *App, w, h int) string {
 	th := a.th
 	head := th.text.Render(truncate(i18n.T("Ezeket nem lehet sehonnan újra letölteni, és még nem döntöttél róluk."), w)) + "\n" +
-		th.mutedS.Render(truncate(fmt.Sprintf(i18n.T("Space: mentsük-e most. m / s: mindig / soha (megjegyzi). A %s feletti mappák alapból kimaradnak."), inventory.HumanSize(s.inv.LargeItem)), w))
+		th.mutedS.Render(truncate(fmt.Sprintf(i18n.T("Space: mentsük-e most. m / s: mindig / soha (megjegyzi). Az ennél nagyobb mappák alapból kimaradnak: %s."), inventory.HumanSize(s.inv.LargeItem)), w))
 	return head + "\n" + s.tree.view(a, w, h-2)
 }
 

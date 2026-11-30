@@ -24,7 +24,7 @@ var en = map[string]string{
 	"Kész.":                                                      "Done.",
 	"a home nem a /home alatt van":                               "the home folder is not under /home",
 	"katalógus: %w":                                              "catalog: %w",
-	"# obr: döntések az „Egyéb\" tételekről (always = mindig mentsd, never = soha, cache = gyorsítótár)": "# obr: decisions about \"Other\" items (always = always back up, never = never, cache = it is a cache)",
+	"# obr: döntéseid a mappákról (always = mindig mentsd, never = soha, cache = gyorsítótár)": "# obr: your decisions about folders (always = always back up, never = never, cache = it is a cache)",
 
 	// ── cli: backup ──
 	"csak kiírja, mi kerülne a mentésbe":                      "only print what would be backed up",
@@ -735,7 +735,7 @@ var en = map[string]string{
 	"Mentés – döntésre váró tételek":  "Backup – items to decide on",
 	"Space mentés most (igen/nem)  •  d részletek  •  n tovább a teljes listához  •  Esc vissza":                  "Space back up now (yes/no)  •  d details  •  n on to the full list  •  Esc back",
 	"Ezeket nem lehet sehonnan újra letölteni, és még nem döntöttél róluk.":                                       "These cannot be downloaded again from anywhere, and you have not decided about them yet.",
-	"Space: mentsük-e most. m / s: mindig / soha (megjegyzi). A %s feletti mappák alapból kimaradnak.":            "Space: back up this time or not. m / s: always / never (remembered). Folders over %s are left out by default.",
+	"Space: mentsük-e most. m / s: mindig / soha (megjegyzi). Az ennél nagyobb mappák alapból kimaradnak: %s.":    "Space: back up this time or not. m / s: always / never (remembered). Folders bigger than this are left out by default: %s.",
 	"Csak a nevük kerül a mentésbe (%s helyett pár bájt); visszaállításkor a „hf download” tölti le őket újra.":   "Only their names go into the backup (a few bytes instead of %s); on restore “hf download” fetches them again.",
 	"\nMás szerkezetű mappák (ezeket az alkalmazásuk tölti le, vagy mentsd egészben a Hugging Face tétellel): %s": "\nFolders in another layout (their app downloads them, or back them up whole with the Hugging Face item): %s",
 	"Hugging Face modellek név szerint: ":                                             "Hugging Face models by name: ",

@@ -180,7 +180,7 @@ func (o *Overrides) Save(configDir string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(f, i18n.T("# obr: döntések az „Egyéb\" tételekről (always = mindig mentsd, never = soha, cache = gyorsítótár)"))
+	fmt.Fprintln(f, i18n.T("# obr: döntéseid a mappákról (always = mindig mentsd, never = soha, cache = gyorsítótár)"))
 	if err := toml.NewEncoder(f).Encode(o); err != nil {
 		f.Close()
 		return err
