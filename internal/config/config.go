@@ -113,6 +113,9 @@ type Config struct {
 	// to bring back something obr does not handle). They travel in every
 	// backup's manifest and appear in the checklist at the end of a restore.
 	RestoreNotes []string `toml:"restore_notes,omitempty"`
+	// LargeItemGB: personal folders at least this big start unselected and
+	// are asked about at backup time (0 = 1 GB).
+	LargeItemGB float64 `toml:"large_item_gb,omitempty"`
 
 	path string
 }
@@ -215,4 +218,12 @@ func WriteSecret(dir, kind, dest, value string) error {
 // DeleteSecret removes a stored secret.
 func DeleteSecret(dir, kind, dest string) {
 	_ = os.Remove(SecretPath(dir, kind, dest))
+}
+
+// LargeItemBytes is LargeItemGB in bytes (0 = the scanner's default).
+func (c *Config) LargeItemBytes() int64 {
+	if c.LargeItemGB <= 0 {
+		return 0
+	}
+	return int64(c.LargeItemGB * (1 << 30))
 }

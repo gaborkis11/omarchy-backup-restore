@@ -236,6 +236,11 @@ func Run(ctx context.Context, env *sys.Env, inv *inventory.Inventory, loc *engin
 		}
 	}
 	m.Packages = inv.Packages
+	for _, md := range inv.Models {
+		if md.Source != "huggingface" || sel["models:huggingface"] {
+			m.Models = append(m.Models, md)
+		}
+	}
 	m.Migrations = inv.Migrations
 	m.Replay = inv.Replay
 	m.System = inv.System

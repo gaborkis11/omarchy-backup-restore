@@ -1015,6 +1015,7 @@ func (r *runCtx) recipes() error {
 }
 
 func (r *runCtx) post() error {
+	r.downloadModels()
 	seen := map[string]bool{}
 	for _, id := range sortedKeys(selKeys(r.sel)) {
 		for _, c := range r.sel[id].Post {
@@ -1039,6 +1040,43 @@ func (r *runCtx) post() error {
 		}
 	}
 	return nil
+}
+
+// downloadModels fetches the Hugging Face models listed in the backup again.
+func (r *runCtx) downloadModels() {
+	if !r.has("models:huggingface") {
+		return
+	}
+	cli := ""
+	for _, c := range []string{"hf", "huggingface-cli"} {
+		if _, err := exec.LookPath(c); err == nil {
+			cli = c
+			break
+		}
+	}
+	for _, m := range r.src.Manifest.Models {
+		if m.Source != "huggingface" {
+			continue
+		}
+		args := []string{"download", m.Repo}
+		if m.Kind != "" && m.Kind != "model" {
+			args = append(args, "--repo-type", m.Kind)
+		}
+		if m.Revision != "" {
+			args = append(args, "--revision", m.Revision)
+		}
+		if cli == "" {
+			r.manual(i18n.T("Hugging Face modell: hf %s (a hf parancs nincs telepítve; pl. uvx hf …)"), strings.Join(args, " "))
+			continue
+		}
+		r.emit(Event{Status: "info", Message: fmt.Sprintf(i18n.T("Modell letöltése: %s (%s)"), m.Repo, inventory.HumanSize(m.Size))})
+		if _, err := r.run(cli, args...); err != nil {
+			r.warn(i18n.T("A(z) %s modell letöltése nem sikerült: %v"), m.Repo, err)
+			r.manual(i18n.T("Hugging Face modell: %s %s"), cli, strings.Join(args, " "))
+			continue
+		}
+		r.info(i18n.T("Modell letöltve: %s"), m.Repo)
+	}
 }
 
 func (r *runCtx) migrations() error {
@@ -1204,6 +1242,15 @@ func (r *runCtx) checklist() {
 			r.manual("%s", i18n.T("Böngészők: ellenőrizd a fiókokat és a szinkronizálást (a mentett belépések a kulcstartóval jönnek vissza)."))
 			break
 		}
+	}
+	var sw []string
+	for _, md := range m.Models {
+		if md.Source == "superwhisper" {
+			sw = append(sw, md.Repo)
+		}
+	}
+	if len(sw) > 0 && !r.has("app:superwhisper-models") {
+		r.manual(i18n.T("Superwhisper: töltsd le újra a modelleket a beállításaiban: %s"), strings.Join(sw, ", "))
 	}
 	if len(m.System.DockerContainers) > 0 {
 		r.manual(i18n.T("Docker-konténerek nincsenek a mentésben: %s. Ezeket a saját mentésükből állítsd vissza."), strings.Join(m.System.DockerContainers, ", "))

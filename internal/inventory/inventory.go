@@ -37,6 +37,7 @@ type Inventory struct {
 	System      manifest.System
 	GitProjects []manifest.GitProject
 	Migrations  []string
+	Models      []manifest.Model
 
 	// GlobalExcludes are restic exclude patterns applied to every backup.
 	GlobalExcludes []string
@@ -44,6 +45,11 @@ type Inventory struct {
 	Status map[string]string
 	// Removed lists labels of items that were in the previous backup but are gone now.
 	Removed []string
+	// Pending are item ids to ask about before the backup (new unknown app
+	// data, large new personal folders); see Scanner.markPending.
+	Pending []string
+	// LargeItem is the threshold the scan used for large folders.
+	LargeItem int64
 	// Warnings collected while scanning (unreadable dirs etc.).
 	Warnings []string
 	// Seed contents of /etc/skel for modified seed files (home-relative path -> bytes).

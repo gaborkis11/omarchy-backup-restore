@@ -20,6 +20,7 @@ import (
 	"github.com/gaborkis11/omarchy-backup-restore/internal/config"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/engine"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/inventory"
+	"github.com/gaborkis11/omarchy-backup-restore/internal/manifest"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/restore"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/runner"
 	"github.com/gaborkis11/omarchy-backup-restore/internal/sys"
@@ -174,6 +175,9 @@ func (f *fx) setup() (homeA, homeB string) {
 	write(t, f.p("etc/sddm.conf.d/50-autologin.conf"), "[Autologin]\nUser=olduser\n")
 	f.fake.On("crontab -l", "# nightly\n0 3 * * * "+homeA+"/bin/job.sh\n", nil)
 	f.fake.On("docker ps", "demo-db\n", nil)
+	w(".cache/huggingface/hub/models--demo-org--tiny-model/refs/main", "abc123\n")
+	w(".cache/huggingface/hub/models--demo-org--tiny-model/blobs/x", "weights")
+	w(".cache/huggingface/hub/app_models/m/model.bin", "weights")
 	if out, err := exec.Command("git", "-C", filepath.Join(homeA, "Applications/proj"), "init", "-q").CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v %s", err, out)
 	}
@@ -251,6 +255,9 @@ func TestRoundTrip(t *testing.T) {
 		t.Errorf("felhasználói szolgáltatások: %s", uu.Label)
 	}
 	mustItem("sys:linger")
+	if hf := mustItem("models:huggingface"); !strings.Contains(hf.Label, "demo-org/tiny-model") || !strings.Contains(hf.Detail, "app_models") {
+		t.Errorf("HF tétel: %s / %s", hf.Label, hf.Detail)
+	}
 	mustItem("sys:crontab")
 	mustItem("sys:ufw")
 	if it := mustItem("etc:sddm.conf.d/50-autologin.conf"); !it.Selected {
@@ -267,7 +274,7 @@ func TestRoundTrip(t *testing.T) {
 	}
 	for _, it := range inv.Items {
 		for _, p := range it.Paths {
-			if strings.HasPrefix(p, ".cache") {
+			if strings.HasPrefix(p, ".cache") && it.Selected {
 				t.Errorf("gyorsítótár a mentésben: %s (%s)", p, it.ID)
 			}
 		}
@@ -426,6 +433,9 @@ func TestRoundTrip(t *testing.T) {
 		t.Errorf("crontab: %q", cron)
 	}
 	manual := strings.Join(rep.Manual, "\n")
+	if !strings.Contains(manual+strings.Join(f.fake.Commands(), "\n"), "download demo-org/tiny-model --revision abc123") {
+		t.Error("a HF modell letöltése hiányzik (parancs vagy teendő)")
+	}
 	for _, want := range []string{"demo-db", "Restore the demo database first.", "crontab -l"} {
 		if !strings.Contains(manual, want) {
 			t.Errorf("a teendőlistából hiányzik: %q\n%s", want, manual)
@@ -486,4 +496,57 @@ func TestWrongPassword(t *testing.T) {
 	}
 	var buf bytes.Buffer
 	_ = buf
+}
+
+func TestPendingLargeAndUnknown(t *testing.T) {
+	f := newFx(t)
+	homeA, _ := f.setup()
+	write(t, filepath.Join(homeA, "Games/big.bin"), strings.Repeat("x", 4096))
+	ctx := context.Background()
+	cat, err := catalog.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := f.env(homeA)
+	scan := func(ov *catalog.Overrides, prev *manifest.Manifest) *inventory.Inventory {
+		inv, err := (&inventory.Scanner{Env: env, Catalog: cat, Override: ov, Prev: prev, LargeItem: 1024}).Scan(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inv
+	}
+	inv := scan(nil, nil)
+	pending := strings.Join(inv.Pending, ",")
+	if !strings.Contains(pending, "files:Games") || !strings.Contains(pending, "other:.config/unknownapp") {
+		t.Errorf("döntésre vár: %s", pending)
+	}
+	if strings.Contains(pending, "files:Documents") {
+		t.Error("a kis személyes mappára nem kell rákérdezni")
+	}
+	if it := inv.ByID("files:Games"); it == nil || it.Selected {
+		t.Errorf("a nagy mappa alapból nem lehet kijelölve: %+v", it)
+	}
+	if it := inv.ByID("files:Documents"); it == nil || !it.Selected {
+		t.Error("a kis mappa alapból kijelölt")
+	}
+	// a remembered "never" removes it, "always" selects it without asking
+	ov := &catalog.Overrides{}
+	ov.Set("Games", "never")
+	ov.Set(".config/unknownapp", "always")
+	inv = scan(ov, nil)
+	if inv.ByID("files:Games") != nil {
+		t.Error("„soha” után nem kellene felajánlani")
+	}
+	if it := inv.ByID("other:.config/unknownapp"); it == nil || !it.Selected || strings.Contains(strings.Join(inv.Pending, ","), "unknownapp") {
+		t.Errorf("„mindig”: %+v, döntésre vár: %v", it, inv.Pending)
+	}
+	// decided in an earlier backup: no question, the old choice stays
+	prev := &manifest.Manifest{Items: []manifest.Item{{ID: "files:Games", Selected: true}, {ID: "other:.config/unknownapp", Selected: false}}}
+	inv = scan(nil, prev)
+	if strings.Contains(strings.Join(inv.Pending, ","), "Games") {
+		t.Errorf("korábban eldöntött tétel újra kérdés: %v", inv.Pending)
+	}
+	if it := inv.ByID("files:Games"); it == nil || !it.Selected {
+		t.Error("a korábbi döntés (mentsd) nem maradt meg")
+	}
 }

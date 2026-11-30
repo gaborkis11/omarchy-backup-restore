@@ -41,6 +41,10 @@ type Manifest struct {
 	Warnings []string `json:"warnings,omitempty"`
 	Stats    Stats    `json:"stats"`
 
+	// Models are downloadable AI models listed by name (re-downloaded on
+	// restore instead of being copied into the backup).
+	Models []Model `json:"models,omitempty"`
+
 	// Notes are the user's own restore reminders (config: restore_notes),
 	// shown in the manual checklist at the end of a restore.
 	Notes []string `json:"notes,omitempty"`
@@ -233,4 +237,13 @@ func (m *Manifest) SelectedIDs() map[string]bool {
 		}
 	}
 	return out
+}
+
+// Model is a model that can be downloaded again by name.
+type Model struct {
+	Source   string `json:"source"` // huggingface
+	Repo     string `json:"repo"`   // e.g. org/name
+	Kind     string `json:"kind"`   // model | dataset | space
+	Revision string `json:"revision,omitempty"`
+	Size     int64  `json:"size"`
 }

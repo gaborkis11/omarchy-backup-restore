@@ -67,7 +67,7 @@ func (a *App) Close() {
 
 // Scan runs the inventory.
 func (a *App) Scan(ctx context.Context, prev *manifest.Manifest) (*inventory.Inventory, error) {
-	s := &inventory.Scanner{Env: a.Env, Catalog: a.Catalog, Override: a.Override, Prev: prev}
+	s := &inventory.Scanner{Env: a.Env, Catalog: a.Catalog, Override: a.Override, Prev: prev, LargeItem: a.Config.LargeItemBytes()}
 	return s.Scan(ctx)
 }
 

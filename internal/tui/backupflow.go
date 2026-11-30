@@ -49,7 +49,7 @@ func (s *scanWrap) Init(a *App) tea.Cmd {
 	}
 	s.busy.run = func() tea.Msg {
 		prev := backup.LoadLast(a.d.Env, d.Name)
-		sc := &inventory.Scanner{Env: a.d.Env, Catalog: a.d.Catalog, Override: a.d.Overrides, Prev: prev}
+		sc := &inventory.Scanner{Env: a.d.Env, Catalog: a.d.Catalog, Override: a.d.Overrides, Prev: prev, LargeItem: a.d.Config.LargeItemBytes()}
 		inv, err := sc.Scan(a.ctx)
 		var free int64
 		if !d.Remote() {
@@ -68,6 +68,9 @@ func (s *scanWrap) Init(a *App) tea.Cmd {
 		if r.err != nil {
 			return replace(errorScreen(a, i18n.T("Felmérés"), r.err))
 		}
+		if len(r.inv.Pending) > 0 {
+			return replace(newPendingSelect(d, r.inv, r.free))
+		}
 		return replace(newBackupSelect(d, r.inv, r.free))
 	}
 	return s.busy.Init(a)
@@ -85,13 +88,16 @@ type backupSelect struct {
 	note string
 }
 
+func backupSelItem(inv *inventory.Inventory, it *inventory.Item) *selItem {
+	return &selItem{id: it.ID, label: it.Label, detail: it.Detail, cat: it.Category, kind: it.Kind,
+		size: it.Size, sel: &it.Selected, enabled: true, status: inv.Status[it.ID], hardware: it.Hardware,
+		secret: it.Secret, requires: it.Requires}
+}
+
 func newBackupSelect(d config.Destination, inv *inventory.Inventory, free int64) *backupSelect {
 	s := &backupSelect{d: d, inv: inv, free: free, tree: newSelTree(true)}
 	for _, it := range inv.Items {
-		it := it
-		s.tree.add(&selItem{id: it.ID, label: it.Label, detail: it.Detail, cat: it.Category, kind: it.Kind,
-			size: it.Size, sel: &it.Selected, enabled: true, status: inv.Status[it.ID], hardware: it.Hardware,
-			secret: it.Secret, requires: it.Requires})
+		s.tree.add(backupSelItem(inv, it))
 	}
 	s.tree.order()
 	s.tree.onToggle = func(si *selItem, on bool) { inv.Select(si.id, on) }
@@ -105,10 +111,46 @@ func (s *backupSelect) Init(a *App) tea.Cmd { return nil }
 func (s *backupSelect) Title() string       { return i18n.T("Mentés – mit mentsünk?") }
 func (s *backupSelect) Help() string {
 	h := i18n.T("Space kijelöl  •  Enter/→ kinyit  •  a mind  •  d részletek  •  n tovább  •  Esc másik célhely")
-	if r := s.tree.current(); r.item != nil && r.item.cat == "other" {
-		h = i18n.T("m mindig mentsd  •  s soha  •  c gyorsítótár  •  ") + h
+	if r := s.tree.current(); overrideRel(r.item) != "" {
+		h = markHelp(r.item) + h
 	}
 	return h
+}
+
+// overrideRel is the home-relative path an always/never mark applies to
+// ("" when the row cannot be marked).
+func overrideRel(it *selItem) string {
+	if it == nil {
+		return ""
+	}
+	for _, p := range []string{"other:", "files:"} {
+		if strings.HasPrefix(it.id, p) {
+			return strings.TrimPrefix(it.id, p)
+		}
+	}
+	return ""
+}
+
+func markHelp(it *selItem) string {
+	if it.cat == "other" {
+		return i18n.T("m mindig mentsd  •  s soha  •  c gyorsítótár  •  ")
+	}
+	return i18n.T("m mindig mentsd  •  s soha  •  ")
+}
+
+// markOverride saves an always/never/cache mark for the row; it stays for
+// later backups (~/.config/obr/overrides.toml).
+func markOverride(a *App, it *selItem, key string) bool {
+	rel := overrideRel(it)
+	action := map[string]string{"m": "always", "s": "never", "c": "cache"}[key]
+	if rel == "" || action == "" || action == "cache" && it.cat != "other" {
+		return false
+	}
+	a.d.Overrides.Set(rel, action)
+	_ = a.d.Overrides.Save(a.d.Env.ConfigDir)
+	*it.sel = action == "always"
+	it.reason = map[string]string{"always": i18n.T("Megjelölve: mindig mentsd."), "never": i18n.T("Megjelölve: soha ne mentsd."), "cache": i18n.T("Megjelölve: gyorsítótár, nem kell menteni.")}[action]
+	return true
 }
 
 func (s *backupSelect) Update(a *App, msg tea.Msg) tea.Cmd {
@@ -119,14 +161,7 @@ func (s *backupSelect) Update(a *App, msg tea.Msg) tea.Cmd {
 		case "n", "ctrl+n", "f":
 			return s.proceed(a)
 		case "m", "s", "c":
-			r := s.tree.current()
-			if r.item != nil && r.item.cat == "other" {
-				rel := strings.TrimPrefix(r.item.id, "other:")
-				action := map[string]string{"m": "always", "s": "never", "c": "cache"}[k.String()]
-				a.d.Overrides.Set(rel, action)
-				_ = a.d.Overrides.Save(a.d.Env.ConfigDir)
-				*r.item.sel = action == "always"
-				r.item.reason = map[string]string{"always": i18n.T("Megjelölve: mindig mentsd."), "never": i18n.T("Megjelölve: soha ne mentsd."), "cache": i18n.T("Megjelölve: gyorsítótár, nem kell menteni.")}[action]
+			if markOverride(a, s.tree.current().item, k.String()) {
 				return nil
 			}
 		}
@@ -165,6 +200,66 @@ func (s *backupSelect) proceed(a *App) tea.Cmd {
 		return push(newMessage(i18n.T("Nincs kijelölve semmi"), []string{a.th.text.Render(i18n.T("Jelölj ki legalább egy tételt."))}))
 	}
 	return push(newPreBackup(s.d, s.inv))
+}
+
+// ───────────────────────── decisions before the backup ─────────────────────────
+
+// pendingSelect asks about data that cannot be downloaded again and was never
+// decided on: new unknown app data and large new personal folders.
+type pendingSelect struct {
+	d    config.Destination
+	inv  *inventory.Inventory
+	free int64
+	tree *selTree
+}
+
+func newPendingSelect(d config.Destination, inv *inventory.Inventory, free int64) *pendingSelect {
+	s := &pendingSelect{d: d, inv: inv, free: free, tree: newSelTree(true)}
+	for _, id := range inv.Pending {
+		if it := inv.ByID(id); it != nil {
+			s.tree.add(backupSelItem(inv, it))
+		}
+	}
+	s.tree.order()
+	for _, c := range s.tree.cats {
+		s.tree.expanded[c] = true
+	}
+	s.tree.onToggle = func(si *selItem, on bool) { inv.Select(si.id, on) }
+	return s
+}
+
+func (s *pendingSelect) Init(a *App) tea.Cmd { return nil }
+func (s *pendingSelect) Title() string       { return i18n.T("Mentés – döntésre váró tételek") }
+func (s *pendingSelect) Help() string {
+	h := i18n.T("Space mentés most (igen/nem)  •  d részletek  •  n tovább a teljes listához  •  Esc vissza")
+	if it := s.tree.current().item; overrideRel(it) != "" {
+		h = markHelp(it) + h
+	}
+	return h
+}
+
+func (s *pendingSelect) Update(a *App, msg tea.Msg) tea.Cmd {
+	if k, ok := msg.(tea.KeyPressMsg); ok {
+		switch k.String() {
+		case "esc", "q":
+			return pop()
+		case "n", "ctrl+n", "f":
+			return replace(newBackupSelect(s.d, s.inv, s.free))
+		case "m", "s", "c":
+			if markOverride(a, s.tree.current().item, k.String()) {
+				return nil
+			}
+		}
+	}
+	s.tree.update(msg)
+	return nil
+}
+
+func (s *pendingSelect) View(a *App, w, h int) string {
+	th := a.th
+	head := th.text.Render(truncate(i18n.T("Ezeket nem lehet sehonnan újra letölteni, és még nem döntöttél róluk."), w)) + "\n" +
+		th.mutedS.Render(truncate(fmt.Sprintf(i18n.T("Space: mentsük-e most. m / s: mindig / soha (megjegyzi). A %s feletti mappák alapból kimaradnak."), inventory.HumanSize(s.inv.LargeItem)), w))
+	return head + "\n" + s.tree.view(a, w, h-2)
 }
 
 // ───────────────────────── pre-backup checks ─────────────────────────

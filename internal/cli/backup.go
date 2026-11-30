@@ -53,6 +53,10 @@ func cmdBackup(ctx context.Context, args []string) error {
 			inv.Select(id, true)
 		}
 	}
+	pendingNote := pendingText(inv)
+	if pendingNote != "" {
+		fmt.Fprintln(os.Stderr, pendingNote)
+	}
 	paths, excludes := backup.Plan(app.Env, inv)
 	if *dry {
 		fmt.Printf(i18n.T("Mentendő utak (%d):\n"), len(paths))
@@ -126,6 +130,9 @@ func cmdBackup(ctx context.Context, args []string) error {
 	}
 	if d.unattended {
 		body := msg
+		if pendingNote != "" {
+			body += " " + pendingNote
+		}
 		if len(res.Warnings) > 0 {
 			body += fmt.Sprintf(i18n.T(" %d figyelmeztetés (napló: %s)"), len(res.Warnings), app.LogPath)
 		}
@@ -323,4 +330,19 @@ func cmdKit(ctx context.Context, args []string) error {
 	}
 	fmt.Println(i18n.T("A visszaállító készlet frissítve:"), loc.Base+"/kit")
 	return nil
+}
+
+// pendingText names the large or unknown items left out until the user
+// decides about them in the interface ("" when there are none).
+func pendingText(inv *inventory.Inventory) string {
+	var names []string
+	for _, id := range inv.Pending {
+		if it := inv.ByID(id); it != nil && !it.Selected {
+			names = append(names, fmt.Sprintf("%s (%s)", it.Label, inventory.HumanSize(it.Size)))
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(i18n.T("Döntésre vár, most kimarad: %s. Döntsd el a felületen: obr → Mentés."), strings.Join(names, ", "))
 }

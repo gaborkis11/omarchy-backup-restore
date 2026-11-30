@@ -88,6 +88,9 @@ type Scanner struct {
 	Catalog  *catalog.Catalog
 	Override *catalog.Overrides
 	Prev     *manifest.Manifest // previous backup (may be nil)
+	// LargeItem is the size from which a personal folder starts unselected
+	// and is asked about (0 = DefaultLargeItem).
+	LargeItem int64
 
 	inv     *Inventory
 	claimed []string // home-relative paths claimed by an item
@@ -108,6 +111,7 @@ func (s *Scanner) Scan(ctx context.Context) (*Inventory, error) {
 	}
 
 	s.scanCatalog()
+	s.scanModels()
 	s.scanReplay(ctx)
 	s.scanSeeds()
 	if err := s.scanPackages(ctx); err != nil {
@@ -119,7 +123,43 @@ func (s *Scanner) Scan(ctx context.Context) (*Inventory, error) {
 	s.scanOther()
 	s.inv.Migrations = listNames(filepath.Join(e.Home, ".local/state/omarchy/migrations"))
 	s.compare()
+	s.markPending()
 	return s.inv, nil
+}
+
+// DefaultLargeItem is the default size from which a folder is asked about.
+const DefaultLargeItem int64 = 1 << 30
+
+func (s *Scanner) largeItem() int64 {
+	if s.LargeItem > 0 {
+		return s.LargeItem
+	}
+	return DefaultLargeItem
+}
+
+// markPending lists the items the user should decide about at backup time:
+// data with no downloadable source that is new (never decided before, no
+// always/never mark) and either unknown app data or a large personal folder.
+func (s *Scanner) markPending() {
+	s.inv.LargeItem = s.largeItem()
+	known := map[string]bool{}
+	if s.Prev != nil {
+		for _, it := range s.Prev.Items {
+			known[it.ID] = true
+		}
+	}
+	for _, it := range s.inv.Items {
+		if known[it.ID] || it.Kind != KindFiles || len(it.Paths) != 1 {
+			continue
+		}
+		if s.Override.Get(it.Paths[0]) != "" {
+			continue
+		}
+		switch {
+		case it.Category == "other", it.Category == "files" && it.Size >= s.largeItem():
+			s.inv.Pending = append(s.inv.Pending, it.ID)
+		}
+	}
 }
 
 func (s *Scanner) warn(f string, a ...any) {
@@ -856,8 +896,14 @@ func (s *Scanner) scanFiles() {
 			if st.Files == 0 {
 				continue
 			}
+			act := s.Override.Get(p)
+			if act == "never" || act == "cache" {
+				continue
+			}
+			// large folders (games, VM images…) start unselected and are asked about
+			sel := size < s.largeItem() || act == "always"
 			s.add(&Item{ID: "files:" + p, Category: "files", Kind: KindFiles, Label: "~/" + p,
-				Size: size, Paths: []string{p}, Excludes: special, Selected: true})
+				Size: size, Paths: []string{p}, Excludes: special, Selected: sel})
 		}
 	}
 }
@@ -1004,4 +1050,53 @@ func toSet(xs []string) map[string]bool {
 		m[x] = true
 	}
 	return m
+}
+
+// ───────────────────────── downloadable models ─────────────────────────
+
+// scanModels lists Hugging Face cache entries (models--ORG--NAME) by name,
+// so a restore downloads them again instead of copying gigabytes. Folders
+// in other layouts are managed by their app; they stay in the optional
+// full-copy item.
+func (s *Scanner) scanModels() {
+	// Superwhisper downloads its models by name from its own settings
+	for _, n := range listNames(s.Env.Abs(".local/share/superwhisper/models")) {
+		if !strings.HasPrefix(n, ".") {
+			s.inv.Models = append(s.inv.Models, manifest.Model{Source: "superwhisper", Repo: n, Kind: "model",
+				Size: Measure(s.Env.Abs(filepath.Join(".local/share/superwhisper/models", n)), nil).Size})
+		}
+	}
+	hub := s.Env.Abs(".cache/huggingface/hub")
+	var names, other []string
+	var total int64
+	for _, n := range listNames(hub) {
+		if strings.HasPrefix(n, ".") {
+			continue
+		}
+		kind, rest, ok := strings.Cut(n, "--")
+		repo := strings.Replace(rest, "--", "/", 1)
+		if !ok || !strings.Contains(repo, "/") || (kind != "models" && kind != "datasets" && kind != "spaces") {
+			other = append(other, n)
+			continue
+		}
+		rev := ""
+		if b, err := os.ReadFile(filepath.Join(hub, n, "refs/main")); err == nil {
+			rev = strings.TrimSpace(string(b))
+		}
+		size := Measure(filepath.Join(hub, n), nil).Size
+		total += size
+		s.inv.Models = append(s.inv.Models, manifest.Model{Source: "huggingface", Repo: repo, Kind: strings.TrimSuffix(kind, "s"), Revision: rev, Size: size})
+		names = append(names, repo)
+	}
+	if len(names) == 0 {
+		return
+	}
+	detail := fmt.Sprintf(i18n.T("Csak a nevük kerül a mentésbe (%s helyett pár bájt); visszaállításkor a „hf download” tölti le őket újra."), HumanSize(total))
+	if len(other) > 0 {
+		detail += fmt.Sprintf(i18n.T("\nMás szerkezetű mappák (ezeket az alkalmazásuk tölti le, vagy mentsd egészben a Hugging Face tétellel): %s"), strings.Join(other, ", "))
+	}
+	s.add(&Item{ID: "models:huggingface", Category: "models", Kind: KindSystem,
+		Label:    i18n.T("Hugging Face modellek név szerint: ") + strings.Join(names, ", "),
+		Detail:   detail,
+		Selected: true})
 }
